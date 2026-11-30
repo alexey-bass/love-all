@@ -26,6 +26,8 @@ App.i18n = {
     pl: {
       namesLabel: 'Gracze',
       namesHint: 'Jeden gracz w linii albo po przecinku',
+      swapNames: 'Zamień imię i nazwisko miejscami',
+      trimLastName: 'Skróć nazwisko do jednej litery',
       courtsLabel: 'Numery kortów',
       courtsHint: 'Np. 1-4 albo 3 4 7',
       roundsLabel: 'Liczba rund',
@@ -53,10 +55,10 @@ App.i18n = {
       errCourts: 'Podaj numery kortów, np. 1-4 albo 3 4 7.',
       errTooManyCourts: 'Maksymalnie {n} kortów.',
       errRounds: 'Liczba rund: od 1 do {n}.',
-      footerAlgo: 'Algorytm losowania z',
       infoTooltip: 'Informacje',
       infoTitle: 'Jak to działa',
       infoNames: 'Wpisz albo wklej graczy: jeden w linii albo po przecinku. Numeracja z listy (1., 2), #3) znika, a powtórzone imię dostaje numer, np. Ola (2).',
+      infoNameOptions: 'Zamień imię i nazwisko miejscami jest dla list w kolejności Nazwisko Imię. Skróć nazwisko do jednej litery zostawia imię i pierwszą literę nazwiska, np. Ola K.',
       infoCourts: 'Podaj numery kortów z hali, np. 1-4 albo 3 4 7. Sama liczba 4 to jeden kort o numerze 4.',
       infoRounds: 'Podaj liczbę rund. W jednej rundzie każdy gra najwyżej raz, a kto się nie zmieścił, pauzuje.',
       infoShuffle: 'Losuj układa harmonogram. Każde naciśnięcie daje nowy.',
@@ -69,6 +71,8 @@ App.i18n = {
     en: {
       namesLabel: 'Players',
       namesHint: 'One player per line, or separated by commas',
+      swapNames: 'Swap first and last name',
+      trimLastName: 'Trim last name to one letter',
       courtsLabel: 'Court numbers',
       courtsHint: 'E.g. 1-4 or 3 4 7',
       roundsLabel: 'Number of rounds',
@@ -96,10 +100,10 @@ App.i18n = {
       errCourts: 'Enter court numbers, e.g. 1-4 or 3 4 7.',
       errTooManyCourts: 'At most {n} courts.',
       errRounds: 'Number of rounds: 1 to {n}.',
-      footerAlgo: 'Shuffle algorithm from',
       infoTooltip: 'Info',
       infoTitle: 'How it works',
       infoNames: 'Type or paste the players: one per line, or separated by commas. List numbering (1., 2), #3) is removed, and a repeated name gets a number, e.g. Ola (2).',
+      infoNameOptions: 'Swap first and last name is for lists written as Surname Firstname. Trim last name to one letter keeps the first name and the first letter of the surname, e.g. Ola K.',
       infoCourts: 'Enter the court numbers the hall gave you, e.g. 1-4 or 3 4 7. A single 4 means one court, number 4.',
       infoRounds: 'Enter the number of rounds. In one round everyone plays at most once, and whoever does not fit sits out.',
       infoShuffle: 'Shuffle builds the schedule. Every press gives a new one.',
@@ -142,10 +146,30 @@ App.esc = function(str) {
 // INPUT PARSING
 // ============================================================
 
+// One entered name with the two name options applied.
+// A "word" here is a token with a letter in it, so an emoji or "(2)" after a
+// name is never taken for a surname. Names of one word are left alone.
+//   swap: the first word moves behind the last one      ("Lis Aleks" -> "Aleks Lis")
+//   trim: the last word is cut to its first letter      ("Aleks Lis" -> "Aleks L.")
+// With both, swap runs first, so "Lis Aleks" -> "Aleks L.".
+App.formatName = function(name, opts) {
+  opts = opts || {};
+  var toks = name.split(' ');
+  var words = [];
+  toks.forEach(function(tok, i) { if (/\p{L}/u.test(tok)) words.push(i); });
+  if (words.length >= 2) {
+    var lastIdx = words[words.length - 1];
+    if (opts.swap) toks.splice(lastIdx, 0, toks.splice(words[0], 1)[0]);
+    if (opts.trim) toks[lastIdx] = toks[lastIdx].match(/\p{L}/u)[0].toUpperCase() + '.';
+  }
+  return toks.join(' ');
+};
+
 // Names split on new lines, commas and semicolons. List markers pasted from
-// chats ("1. Ola", "2) Kuba", "#3 Aleks", "- Ania") are stripped. A repeated
-// name gets a counter ("Ola", "Ola (2)") so the schedule stays readable.
-App.parseNames = function(text) {
+// chats ("1. Ola", "2) Kuba", "#3 Aleks", "- Ania") are stripped.
+// opts: { swap, trim }, see formatName. A name that repeats after that gets a
+// counter ("Ola K.", "Ola K. (2)") so the schedule stays readable.
+App.parseNames = function(text, opts) {
   var names = [];
   var duplicates = [];
   var count = {};
@@ -154,6 +178,7 @@ App.parseNames = function(text) {
     var name = raw.replace(/\s+/g, ' ').trim()
       .replace(/^(?:#\d+|\d+[.)]|[-*•–])\s*/, '').trim();
     if (!name) return;
+    name = App.formatName(name, opts);
     var key = name.toLowerCase();
     count[key] = (count[key] || 0) + 1;
     var final = name;
@@ -194,8 +219,8 @@ App.parseCourts = function(text) {
 };
 
 // Parse and validate the three form fields. `error` is a translation key or null.
-App.readInput = function(namesText, courtsText, roundsText) {
-  var parsed = App.parseNames(namesText);
+App.readInput = function(namesText, courtsText, roundsText, nameOpts) {
+  var parsed = App.parseNames(namesText, nameOpts);
   var c = App.parseCourts(courtsText);
   var rounds = /^\s*\d+\s*$/.test(String(roundsText)) ? parseInt(roundsText, 10) : NaN;
   var error = null;
@@ -1046,7 +1071,7 @@ App.UI = {
   init: function() {
     var self = this;
     var ids = ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
-      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion'];
+      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName'];
     this.el = {};
     ids.forEach(function(id) { self.el[id] = document.getElementById(id); });
     this.el.appVersion.textContent = App.VERSION;
@@ -1059,8 +1084,8 @@ App.UI = {
     this.restore();
     this.applyLang();
 
-    ['names', 'courts', 'rounds'].forEach(function(id) {
-      self.el[id].addEventListener('input', function() {
+    ['names', 'courts', 'rounds', 'swapNames', 'trimLastName'].forEach(function(id) {
+      self.el[id].addEventListener(self.el[id].type === 'checkbox' ? 'change' : 'input', function() {
         self.renderInfo();
         self.save();
       });
@@ -1095,7 +1120,8 @@ App.UI = {
   },
 
   readInput: function() {
-    return App.readInput(this.el.names.value, this.el.courts.value, this.el.rounds.value);
+    return App.readInput(this.el.names.value, this.el.courts.value, this.el.rounds.value,
+      { swap: this.el.swapNames.checked, trim: this.el.trimLastName.checked });
   },
 
   applyLang: function() {
@@ -1169,6 +1195,8 @@ App.UI = {
     try {
       localStorage.setItem(App.STORAGE_KEY, JSON.stringify({
         names: this.el.names.value,
+        swapNames: this.el.swapNames.checked,
+        trimLastName: this.el.trimLastName.checked,
         courts: this.el.courts.value,
         rounds: this.el.rounds.value,
         schedule: this.schedule
@@ -1181,6 +1209,8 @@ App.UI = {
     try { data = JSON.parse(localStorage.getItem(App.STORAGE_KEY)); } catch (e) { data = null; }
     if (!data || typeof data !== 'object') return;
     if (typeof data.names === 'string') this.el.names.value = data.names;
+    if (typeof data.swapNames === 'boolean') this.el.swapNames.checked = data.swapNames;
+    if (typeof data.trimLastName === 'boolean') this.el.trimLastName.checked = data.trimLastName;
     if (typeof data.courts === 'string') this.el.courts.value = data.courts;
     if (typeof data.rounds === 'string') this.el.rounds.value = data.rounds;
     if (App.isSchedule(data.schedule)) this.schedule = data.schedule;

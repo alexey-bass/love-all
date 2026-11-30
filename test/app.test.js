@@ -65,6 +65,78 @@ describe('parseNames', function() {
   });
 });
 
+describe('formatName', function() {
+  var fmt = App.formatName;
+
+  it('leaves names alone without options, and one-word names always', function() {
+    assert.strictEqual(fmt('Lis Aleks'), 'Lis Aleks');
+    assert.strictEqual(fmt('Aleks', { swap: true, trim: true }), 'Aleks');
+  });
+
+  it('swaps: the first word goes behind the last', function() {
+    assert.strictEqual(fmt('Lis Aleks', { swap: true }), 'Aleks Lis');
+    assert.strictEqual(fmt('Kowalska Anna Maria', { swap: true }), 'Anna Maria Kowalska');
+  });
+
+  it('trims: the last word is cut to one letter', function() {
+    assert.strictEqual(fmt('Aleks Lis', { trim: true }), 'Aleks L.');
+    assert.strictEqual(fmt('Anna Maria Kowalska', { trim: true }), 'Anna Maria K.');
+    assert.strictEqual(fmt('Jan Kowalski-Nowak', { trim: true }), 'Jan K.');
+    assert.strictEqual(fmt('Żaneta żurek', { trim: true }), 'Żaneta Ż.');
+  });
+
+  it('keeps a surname that is already one letter', function() {
+    assert.strictEqual(fmt('Ola K', { trim: true }), 'Ola K.');
+    assert.strictEqual(fmt('Ola K.', { trim: true }), 'Ola K.');
+  });
+
+  it('swaps before it trims', function() {
+    assert.strictEqual(fmt('Lis Aleks', { swap: true, trim: true }), 'Aleks L.');
+    assert.strictEqual(fmt('Kowalska Anna Maria', { swap: true, trim: true }), 'Anna Maria K.');
+  });
+
+  it('does not take an emoji or a counter for a surname', function() {
+    assert.strictEqual(fmt('Ola 🐶', { trim: true }), 'Ola 🐶');
+    assert.strictEqual(fmt('Ola (2)', { swap: true, trim: true }), 'Ola (2)');
+    assert.strictEqual(fmt('Ola Kowalska 🐶', { trim: true }), 'Ola K. 🐶');
+    assert.strictEqual(fmt('Kowalska Ola 🐶', { swap: true }), 'Ola Kowalska 🐶');
+  });
+});
+
+describe('parseNames with name options', function() {
+  it('cuts surnames to one letter in a pasted list', function() {
+    assert.deepStrictEqual(App.parseNames('Aleks Lis\nOla Kowalska\nKuba', { trim: true }).names, ['Aleks L.', 'Ola K.', 'Kuba']);
+  });
+
+  it('handles a Surname Firstname list with both options', function() {
+    var res = App.parseNames('1. Lis Aleks\n2. Kowalska Ola\n3. Nowak Kuba', { swap: true, trim: true });
+    assert.deepStrictEqual(res.names, ['Aleks L.', 'Ola K.', 'Kuba N.']);
+    assert.deepStrictEqual(res.duplicates, []);
+  });
+
+  it('swaps without trimming', function() {
+    assert.deepStrictEqual(App.parseNames('Lis Aleks, Kowalska Ola', { swap: true }).names, ['Aleks Lis', 'Ola Kowalska']);
+  });
+
+  it('tells apart players who share a first name', function() {
+    var res = App.parseNames('Ola Kowalska\nAleks Lis\nOla Malinowska\nOla', { trim: true });
+    assert.deepStrictEqual(res.names, ['Ola K.', 'Aleks L.', 'Ola M.', 'Ola']);
+    assert.deepStrictEqual(res.duplicates, []);
+  });
+
+  it('adds a counter when name and initial are both the same', function() {
+    var res = App.parseNames('Ola Kowalska\nOla Kowalczyk', { trim: true });
+    assert.deepStrictEqual(res.names, ['Ola K.', 'Ola K. (2)']);
+    assert.deepStrictEqual(res.duplicates, ['Ola K.']);
+  });
+
+  it('readInput passes the options through', function() {
+    assert.deepStrictEqual(App.readInput('Lis Aleks\nKowalska Ola', '1', '3', { swap: true, trim: true }).names, ['Aleks L.', 'Ola K.']);
+    assert.deepStrictEqual(App.readInput('Lis Aleks\nKowalska Ola', '1', '3').names, ['Lis Aleks', 'Kowalska Ola']);
+  });
+
+});
+
 describe('parseCourts', function() {
   it('reads a range', function() {
     assert.deepStrictEqual(App.parseCourts('1-4'), { courts: [1, 2, 3, 4], error: null });
@@ -357,7 +429,7 @@ describe('index.html', function() {
 
   it('has every element the UI binds to', function() {
     ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
-      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion'].forEach(function(id) {
+      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName'].forEach(function(id) {
       assert.ok(html.indexOf('id="' + id + '"') !== -1, id);
     });
   });
@@ -379,6 +451,10 @@ describe('index.html', function() {
     var actions = html.match(/<div class="form-actions">([\s\S]*?)<\/form>/);
     assert.ok(left && right && actions);
     assert.ok(left[1].indexOf('id="names"') !== -1);
+    // Name options under the players: swap first (unchecked), trim second (checked).
+    var swapAt = left[1].indexOf('<input type="checkbox" id="swapNames">');
+    var trimAt = left[1].indexOf('<input type="checkbox" id="trimLastName" checked>');
+    assert.ok(swapAt !== -1 && trimAt > swapAt);
     ['id="courts"', 'id="rounds"', 'id="info"'].forEach(function(id) {
       assert.ok(right[1].indexOf(id) !== -1, id);
       assert.strictEqual(left[1].indexOf(id), -1, id);
@@ -395,7 +471,7 @@ describe('index.html', function() {
     assert.ok(header.indexOf('id="btnInfo"') !== -1);
     var dialog = html.match(/<dialog[\s\S]*?<\/dialog>/)[0];
     var keys = Object.keys(App.i18n.translations.pl).filter(function(k) { return /^info[A-Z]/.test(k) && k !== 'infoTooltip'; });
-    assert.strictEqual(keys.length, 9);
+    assert.strictEqual(keys.length, 10);
     keys.forEach(function(k) {
       assert.ok(dialog.indexOf('data-i18n="' + k + '"') !== -1, k);
     });
@@ -427,6 +503,11 @@ describe('index.html', function() {
 
   it('carries a version stamp in the vYYMMDD-HHMM format', function() {
     assert.match(html, /<meta name="version" content="v\d{6}-\d{4}">/);
+  });
+
+  it('has no page footer', function() {
+    assert.strictEqual(html.indexOf('<footer'), -1);
+    assert.strictEqual(App.i18n.translations.pl.footerAlgo, undefined);
   });
 
   it('loads no external scripts', function() {

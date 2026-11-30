@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Love All</title>
   <meta name="description" content="Paste player names, enter court numbers and the number of rounds, and get a printable doubles schedule with fair partner rotation for badminton, padel, tennis or table tennis.">
-  <meta name="version" content="v261130-1731">
+  <meta name="version" content="v261130-1741">
   <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
   <link rel="icon" type="image/png" sizes="96x96" href="img/favicon-96.png">
   <link rel="apple-touch-icon" href="img/favicon-192.png">
   <meta name="theme-color" content="#2563eb">
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script src="app.js?v=2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="app.js?v=3" defer></script>
 </head>
 <body>
 
@@ -35,6 +35,10 @@
           <textarea id="names" rows="10" autocomplete="off" autocapitalize="words" spellcheck="false"
             placeholder="Aleks&#10;Ola&#10;Kuba&#10;Ania" aria-describedby="namesHint"></textarea>
           <p class="hint" id="namesHint" data-i18n="namesHint">Jeden gracz w linii albo po przecinku</p>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="swapNames"> <span data-i18n="swapNames">Zamień imię i nazwisko miejscami</span></label>
+            <label class="check"><input type="checkbox" id="trimLastName" checked> <span data-i18n="trimLastName">Skróć nazwisko do jednej litery</span></label>
+          </div>
         </div>
 
         <!-- Right: courts, rounds, summary -->
@@ -73,6 +77,7 @@
     <h2 id="infoTitle" data-i18n="infoTitle">Jak to działa</h2>
     <ul>
       <li data-i18n="infoNames">Wpisz albo wklej graczy: jeden w linii albo po przecinku. Numeracja z listy (1., 2), #3) znika, a powtórzone imię dostaje numer, np. Ola (2).</li>
+      <li data-i18n="infoNameOptions">Zamień imię i nazwisko miejscami jest dla list w kolejności Nazwisko Imię. Skróć nazwisko do jednej litery zostawia imię i pierwszą literę nazwiska, np. Ola K.</li>
       <li data-i18n="infoCourts">Podaj numery kortów z hali, np. 1-4 albo 3 4 7. Sama liczba 4 to jeden kort o numerze 4.</li>
       <li data-i18n="infoRounds">Podaj liczbę rund. W jednej rundzie każdy gra najwyżej raz, a kto się nie zmieścił, pauzuje.</li>
       <li data-i18n="infoShuffle">Losuj układa harmonogram. Każde naciśnięcie daje nowy.</li>
@@ -86,11 +91,6 @@
     </div>
     <p class="dialog-copyright"><span id="appVersion"></span> &middot; &copy; <a href="https://www.linkedin.com/in/alexeybass/" target="_blank" rel="noopener">Alexey Bass</a> &middot; <a href="https://github.com/alexey-bass/love-all" target="_blank" rel="noopener">GitHub</a></p>
   </dialog>
-
-  <footer class="footer no-print">
-    <span data-i18n="footerAlgo">Algorytm losowania z</span>
-    <a href="https://github.com/alexey-bass/badmixton-flow">Badmixton Flow</a>
-  </footer>
 
 </body>
 </html>

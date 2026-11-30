@@ -21,6 +21,8 @@ Type or paste the names, enter the court numbers and the number of rounds, press
 | Field | Accepts |
 |-------|---------|
 | Players | One per line, or separated by commas or semicolons. List markers such as `1.`, `2)`, `#3`, `-` are removed. A repeated name becomes `Ola (2)`. 2 to 60 players. |
+| Swap first and last name | Off by default. For lists written as Surname Firstname: `Lis Aleks` becomes `Aleks Lis`. |
+| Trim last name to one letter | On by default. `Aleks Lis` becomes `Aleks L.`. With both boxes ticked the swap runs first, so `Lis Aleks` becomes `Aleks L.`. |
 | Court numbers | The numbers the hall gave you: `1-4`, `3 4 7`, `3,4,7`. Up to 20 courts. A single `4` means one court, number 4. |
 | Rounds | 1 to 30. |
 
