@@ -45,7 +45,18 @@ App.i18n = {
       errCourts: 'Podaj numery kortów, np. 1-4 albo 3 4 7.',
       errTooManyCourts: 'Maksymalnie {n} kortów.',
       errRounds: 'Liczba rund: od 1 do {n}.',
-      footerAlgo: 'Algorytm losowania z'
+      footerAlgo: 'Algorytm losowania z',
+      infoTooltip: 'Informacje',
+      infoTitle: 'Jak to działa',
+      infoNames: 'Wpisz albo wklej graczy: jeden w linii albo po przecinku. Numeracja z listy (1., 2), #3) znika, a powtórzone imię dostaje numer, np. Ola (2).',
+      infoCourts: 'Podaj numery kortów z hali, np. 1-4 albo 3 4 7. Sama liczba 4 to jeden kort o numerze 4.',
+      infoRounds: 'Podaj liczbę rund. W jednej rundzie każdy gra najwyżej raz, a kto się nie zmieścił, pauzuje.',
+      infoShuffle: 'Losuj układa harmonogram. Każde naciśnięcie daje nowy.',
+      infoFair: 'Algorytm unika powtórek partnerów i przeciwników oraz równo rozkłada gry i pauzy.',
+      infoFormats: 'Gra się 2 na 2. Gdy zostaje 2 albo 3 graczy i jest wolny kort, grają 1 na 1 albo 2 na 1.',
+      infoPrint: 'Drukuj drukuje samą tabelę na A4, z pustą kolumną na wynik.',
+      infoStorage: 'Lista graczy i harmonogram zostają tylko na tym urządzeniu.',
+      close: 'Zamknij'
     },
     en: {
       namesLabel: 'Players',
@@ -77,7 +88,18 @@ App.i18n = {
       errCourts: 'Enter court numbers, e.g. 1-4 or 3 4 7.',
       errTooManyCourts: 'At most {n} courts.',
       errRounds: 'Number of rounds: 1 to {n}.',
-      footerAlgo: 'Shuffle algorithm from'
+      footerAlgo: 'Shuffle algorithm from',
+      infoTooltip: 'Info',
+      infoTitle: 'How it works',
+      infoNames: 'Type or paste the players: one per line, or separated by commas. List numbering (1., 2), #3) is removed, and a repeated name gets a number, e.g. Ola (2).',
+      infoCourts: 'Enter the court numbers the hall gave you, e.g. 1-4 or 3 4 7. A single 4 means one court, number 4.',
+      infoRounds: 'Enter the number of rounds. In one round everyone plays at most once, and whoever does not fit sits out.',
+      infoShuffle: 'Shuffle builds the schedule. Every press gives a new one.',
+      infoFair: 'The algorithm avoids repeated partners and opponents and spreads games and breaks evenly.',
+      infoFormats: 'Games are 2 v 2. When 2 or 3 players are left over and a court is free, they play 1 v 1 or 2 v 1.',
+      infoPrint: 'Print prints only the table on A4, with an empty column for the score.',
+      infoStorage: 'The player list and the schedule stay on this device only.',
+      close: 'Close'
     }
   },
 
@@ -1004,7 +1026,8 @@ App.UI = {
 
   init: function() {
     var self = this;
-    var ids = ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result'];
+    var ids = ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
+      'btnInfo', 'infoDialog', 'btnInfoClose'];
     this.el = {};
     ids.forEach(function(id) { self.el[id] = document.getElementById(id); });
 
@@ -1027,6 +1050,21 @@ App.UI = {
       self.generate();
     });
     this.el.btnPrint.addEventListener('click', function() { window.print(); });
+
+    // Info dialog: native <dialog>, so Esc and focus handling come from the browser.
+    var dialog = this.el.infoDialog;
+    this.el.btnInfo.addEventListener('click', function() {
+      if (dialog.showModal) dialog.showModal();
+      else dialog.setAttribute('open', '');
+    });
+    this.el.btnInfoClose.addEventListener('click', function() {
+      if (dialog.close) dialog.close();
+      else dialog.removeAttribute('open');
+    });
+    // A click on the backdrop lands on the dialog element itself.
+    dialog.addEventListener('click', function(e) {
+      if (e.target === dialog && dialog.close) dialog.close();
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function(btn) {
       btn.addEventListener('click', function() {
         App.i18n.lang = btn.getAttribute('data-lang');
@@ -1049,6 +1087,8 @@ App.UI = {
       btn.setAttribute('aria-pressed', btn.getAttribute('data-lang') === App.i18n.lang ? 'true' : 'false');
     });
     this.el.progress.setAttribute('aria-label', App.t('progressLabel'));
+    this.el.btnInfo.setAttribute('aria-label', App.t('infoTooltip'));
+    this.el.btnInfo.title = App.t('infoTooltip');
     if (this.busy) this.el.btnGenerate.textContent = App.t('generating');
     if (!this.el.error.hidden) this.showError(this.el.error.getAttribute('data-key'));
     this.renderInfo();

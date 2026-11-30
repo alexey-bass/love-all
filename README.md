@@ -11,6 +11,7 @@ Type or paste the names, enter the court numbers and the number of rounds, press
 - A table grouped by rounds: court, team A, team B, an empty score cell for handwriting, and a bench column when someone sits out.
 - 2v2 by default. Leftover players get a 2v1 or 1v1 game when a court is free (15 players on 4 courts = three 2v2 and one 2v1).
 - A line under the form with the round format before you shuffle, e.g. `21 graczy · 4 korty · 4 gry na rundę · na pauzie: 5`.
+- An info button (`i`) in the header that explains the fields and the rules.
 - Polish and English.
 - The last input and schedule stay in `localStorage`, so a reload keeps them.
 

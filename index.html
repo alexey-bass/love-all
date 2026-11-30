@@ -16,47 +16,75 @@
 
   <header class="topbar no-print">
     <h1>Love All</h1>
-    <div class="lang-switcher">
-      <button type="button" class="lang-btn" data-lang="pl" aria-pressed="true" title="Polski">PL</button>
-      <button type="button" class="lang-btn" data-lang="en" aria-pressed="false" title="English">EN</button>
+    <div class="topbar-right">
+      <div class="lang-switcher">
+        <button type="button" class="lang-btn" data-lang="pl" aria-pressed="true" title="Polski">PL</button>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="false" title="English">EN</button>
+      </div>
+      <button type="button" class="info-btn" id="btnInfo" aria-label="Informacje" title="Informacje" aria-haspopup="dialog">i</button>
     </div>
   </header>
 
   <main>
     <section class="card no-print">
-      <form id="form" novalidate>
-        <div class="field">
+      <form id="form" class="form-split" novalidate>
+        <!-- Left: players -->
+        <div class="field col-players">
           <label for="names" data-i18n="namesLabel">Gracze</label>
           <textarea id="names" rows="10" autocomplete="off" autocapitalize="words" spellcheck="false"
             placeholder="Aleks&#10;Ola&#10;Kuba&#10;Ania" aria-describedby="namesHint"></textarea>
           <p class="hint" id="namesHint" data-i18n="namesHint">Jeden gracz w linii albo po przecinku</p>
         </div>
 
-        <div class="field-row">
-          <div class="field">
-            <label for="courts" data-i18n="courtsLabel">Numery kortów</label>
-            <input type="text" id="courts" value="1-4" autocomplete="off" aria-describedby="courtsHint">
-            <p class="hint" id="courtsHint" data-i18n="courtsHint">Np. 1-4 albo 3 4 7</p>
+        <!-- Right: courts, rounds, summary -->
+        <div class="col-settings">
+          <div class="field-row">
+            <div class="field">
+              <label for="courts" data-i18n="courtsLabel">Numery kortów</label>
+              <input type="text" id="courts" value="1-4" autocomplete="off" aria-describedby="courtsHint">
+              <p class="hint" id="courtsHint" data-i18n="courtsHint">Np. 1-4 albo 3 4 7</p>
+            </div>
+            <div class="field">
+              <label for="rounds" data-i18n="roundsLabel">Liczba rund</label>
+              <input type="number" id="rounds" value="10" min="1" max="30" step="1" inputmode="numeric">
+            </div>
           </div>
-          <div class="field">
-            <label for="rounds" data-i18n="roundsLabel">Liczba rund</label>
-            <input type="number" id="rounds" value="10" min="1" max="30" step="1" inputmode="numeric">
-          </div>
+
+          <p class="info" id="info" aria-live="polite"></p>
         </div>
 
-        <p class="info" id="info" aria-live="polite"></p>
-        <p class="error" id="error" role="alert" hidden></p>
-
-        <div class="btn-row">
-          <button type="submit" class="btn btn-primary" id="btnGenerate" data-i18n="generate">Losuj</button>
-          <button type="button" class="btn btn-secondary" id="btnPrint" data-i18n="print" hidden>Drukuj</button>
-          <progress id="progress" max="1" value="0" aria-label="Postęp losowania" hidden></progress>
+        <!-- Below both halves: error and buttons -->
+        <div class="form-actions">
+          <p class="error" id="error" role="alert" hidden></p>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary" id="btnGenerate" data-i18n="generate">Losuj</button>
+            <button type="button" class="btn btn-secondary" id="btnPrint" data-i18n="print" hidden>Drukuj</button>
+            <progress id="progress" max="1" value="0" aria-label="Postęp losowania" hidden></progress>
+          </div>
         </div>
       </form>
     </section>
 
     <section class="card result" id="result" hidden></section>
   </main>
+
+  <dialog class="dialog no-print" id="infoDialog" aria-labelledby="infoTitle">
+    <h2 id="infoTitle" data-i18n="infoTitle">Jak to działa</h2>
+    <ul>
+      <li data-i18n="infoNames">Wpisz albo wklej graczy: jeden w linii albo po przecinku. Numeracja z listy (1., 2), #3) znika, a powtórzone imię dostaje numer, np. Ola (2).</li>
+      <li data-i18n="infoCourts">Podaj numery kortów z hali, np. 1-4 albo 3 4 7. Sama liczba 4 to jeden kort o numerze 4.</li>
+      <li data-i18n="infoRounds">Podaj liczbę rund. W jednej rundzie każdy gra najwyżej raz, a kto się nie zmieścił, pauzuje.</li>
+      <li data-i18n="infoShuffle">Losuj układa harmonogram. Każde naciśnięcie daje nowy.</li>
+      <li data-i18n="infoFair">Algorytm unika powtórek partnerów i przeciwników oraz równo rozkłada gry i pauzy.</li>
+      <li data-i18n="infoFormats">Gra się 2 na 2. Gdy zostaje 2 albo 3 graczy i jest wolny kort, grają 1 na 1 albo 2 na 1.</li>
+      <li data-i18n="infoPrint">Drukuj drukuje samą tabelę na A4, z pustą kolumną na wynik.</li>
+      <li data-i18n="infoStorage">Lista graczy i harmonogram zostają tylko na tym urządzeniu.</li>
+    </ul>
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" id="btnInfoClose" data-i18n="close">Zamknij</button>
+    </div>
+    <p class="dialog-copyright">Love All &middot; &copy; <a href="https://www.linkedin.com/in/alexeybass/" target="_blank" rel="noopener">Alexey Bass</a> &middot; <a href="https://github.com/alexey-bass/love-all" target="_blank" rel="noopener">GitHub</a></p>
+  </dialog>
 
   <footer class="footer no-print">
     <span data-i18n="footerAlgo">Algorytm losowania z</span>

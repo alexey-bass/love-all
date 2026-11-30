@@ -338,7 +338,8 @@ describe('index.html', function() {
   var html = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
 
   it('has every element the UI binds to', function() {
-    ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result'].forEach(function(id) {
+    ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
+      'btnInfo', 'infoDialog', 'btnInfoClose'].forEach(function(id) {
       assert.ok(html.indexOf('id="' + id + '"') !== -1, id);
     });
   });
@@ -352,6 +353,44 @@ describe('index.html', function() {
       count++;
     }
     assert.ok(count >= 6);
+  });
+
+  it('puts players in the left half, courts and rounds in the right half, buttons under both', function() {
+    var left = html.match(/<div class="field col-players">([\s\S]*?)<!-- Right/);
+    var right = html.match(/<div class="col-settings">([\s\S]*?)<!-- Below/);
+    var actions = html.match(/<div class="form-actions">([\s\S]*?)<\/form>/);
+    assert.ok(left && right && actions);
+    assert.ok(left[1].indexOf('id="names"') !== -1);
+    ['id="courts"', 'id="rounds"', 'id="info"'].forEach(function(id) {
+      assert.ok(right[1].indexOf(id) !== -1, id);
+      assert.strictEqual(left[1].indexOf(id), -1, id);
+    });
+    ['id="error"', 'id="btnGenerate"', 'id="btnPrint"', 'id="progress"'].forEach(function(id) {
+      assert.ok(actions[1].indexOf(id) !== -1, id);
+      assert.strictEqual(left[1].indexOf(id), -1, id);
+      assert.strictEqual(right[1].indexOf(id), -1, id);
+    });
+  });
+
+  it('has an info button in the header and an info dialog with every point translated', function() {
+    var header = html.match(/<header[\s\S]*?<\/header>/)[0];
+    assert.ok(header.indexOf('id="btnInfo"') !== -1);
+    var dialog = html.match(/<dialog[\s\S]*?<\/dialog>/)[0];
+    var keys = Object.keys(App.i18n.translations.pl).filter(function(k) { return /^info[A-Z]/.test(k) && k !== 'infoTooltip'; });
+    assert.strictEqual(keys.length, 9);
+    keys.forEach(function(k) {
+      assert.ok(dialog.indexOf('data-i18n="' + k + '"') !== -1, k);
+    });
+    assert.ok(dialog.indexOf('id="btnInfoClose"') !== -1);
+  });
+
+  it('shows the copyright line with LinkedIn and GitHub links in the info dialog', function() {
+    var line = html.match(/<p class="dialog-copyright">([\s\S]*?)<\/p>/)[1];
+    assert.ok(line.indexOf('&copy; <a href="https://www.linkedin.com/in/alexeybass/"') !== -1);
+    assert.ok(line.indexOf('>Alexey Bass</a>') !== -1);
+    assert.ok(line.indexOf('<a href="https://github.com/alexey-bass/love-all"') !== -1);
+    assert.ok(line.indexOf('>GitHub</a>') !== -1);
+    assert.strictEqual(line.match(/rel="noopener"/g).length, 2);
   });
 
   it('loads no external scripts', function() {
