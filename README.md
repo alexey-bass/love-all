@@ -9,6 +9,7 @@ Type or paste the names, enter the court numbers and the number of rounds, press
 ## What you get
 
 - A table grouped by rounds: court, team A, team B, an empty score cell for handwriting, and a bench column when someone sits out.
+- A printout titled `Love All - Harmonogram gier dla 13 graczy` that ends with the link to the app, the version and the time of the draw.
 - 2v2 by default. Leftover players get a 2v1 or 1v1 game when a court is free (15 players on 4 courts = three 2v2 and one 2v1).
 - A line under the form with the round format before you shuffle, e.g. `21 graczy · 4 korty · 4 gry na rundę · na pauzie: 5`.
 - An info button (`i`) in the header that explains the fields and the rules.
@@ -39,9 +40,14 @@ npm start   # http://localhost:8080
 npm test    # node:test, no dependencies
 ```
 
-## Cache busting
+## Version and cache busting
 
-`index.html` loads `styles.css?v=N` and `app.js?v=N`. The pre-commit hook raises `N` for each of the two files included in a commit. Enable it once per clone:
+The pre-commit hook does two things when a commit includes `index.html`, `app.js` or `styles.css`:
+
+- stamps the version (`vYYMMDD-HHMM`, local time) into `<meta name="version">`. The version shows in the info dialog and under the printed schedule, next to the link to the app.
+- raises `N` in `styles.css?v=N` and `app.js?v=N` for whichever of the two files changed.
+
+Enable it once per clone:
 
 ```bash
 git config core.hooksPath hooks
@@ -54,7 +60,7 @@ index.html         page
 styles.css         screen and A4 print styles
 app.js             parsing, generator, rendering, UI
 test/app.test.js   tests
-hooks/pre-commit   bumps the ?v= params
+hooks/pre-commit   stamps the version, bumps the ?v= params
 ```
 
 ## Algorithm

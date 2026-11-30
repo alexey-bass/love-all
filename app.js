@@ -3,6 +3,14 @@
 
 var App = {};
 
+// Stamped into <meta name="version"> by hooks/pre-commit; 'dev' outside a browser.
+App.VERSION = (function() {
+  var meta = typeof document !== 'undefined' ? document.querySelector('meta[name="version"]') : null;
+  return (meta && meta.content) || 'dev';
+})();
+// Printed under the schedule so a paper copy leads back to the app.
+App.URL = 'https://alexey-bass.github.io/love-all/';
+
 App.LIMITS = { maxPlayers: 60, maxCourts: 20, maxRounds: 30 };
 App.STORAGE_KEY = 'loveall_state';
 App.LANG_KEY = 'loveall_lang';
@@ -962,6 +970,13 @@ App.errorText = function(key) {
   return App.t(key).replace('{n}', limit);
 };
 
+// "Love All - Harmonogram gier dla 13 graczy": the document title while a
+// schedule is shown, so the browser's print header and the PDF file name carry it.
+App.titleText = function(schedule) {
+  return 'Love All - ' + App.t('scheduleTitle') + ' ' + App.t('forPrefix') + ' ' +
+    App.i18n.plural(schedule.players.length, 'playersFor');
+};
+
 // The schedule table grouped by rounds: round, court, team A, team B, an
 // empty score cell for handwriting, and a bench column when anyone sits out.
 App.scheduleHtml = function(schedule) {
@@ -1003,7 +1018,9 @@ App.scheduleHtml = function(schedule) {
   var range = st.min === st.max ? String(st.min) : st.min + '–' + st.max;
   var created = schedule.created ? new Date(schedule.created).toLocaleString(App.i18n.lang === 'pl' ? 'pl-PL' : undefined) : '';
 
-  return '<h2 id="resultTitle">' + esc(t('scheduleTitle')) +
+  // The app name is in the page header on screen; on paper the header is
+  // hidden, so the heading carries it there.
+  return '<h2 id="resultTitle"><span class="print-only">Love All - </span>' + esc(t('scheduleTitle')) +
       ' <span class="subtitle">' + esc(t('forPrefix') + ' ' + App.i18n.plural(schedule.players.length, 'playersFor')) + '</span></h2>' +
     '<div class="table-wrap"><table class="schedule" aria-labelledby="resultTitle"><thead><tr>' +
       '<th scope="col" class="round-cell">#</th>' +
@@ -1014,7 +1031,9 @@ App.scheduleHtml = function(schedule) {
       (hasBench ? '<th scope="col">' + esc(t('colBench')) + '</th>' : '') +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<p class="summary">' + esc(t('gamesPerPlayer') + range) + '</p>' +
-    '<p class="print-footer">Love All' + (created ? ' — ' + esc(created) : '') + '</p>';
+    '<p class="print-footer"><a href="' + esc(App.URL) + '">' +
+      esc(App.URL.replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</a> · ' + esc(App.VERSION) +
+      (created ? ' · ' + esc(created) : '') + '</p>';
 };
 
 // ============================================================
@@ -1027,9 +1046,10 @@ App.UI = {
   init: function() {
     var self = this;
     var ids = ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
-      'btnInfo', 'infoDialog', 'btnInfoClose'];
+      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion'];
     this.el = {};
     ids.forEach(function(id) { self.el[id] = document.getElementById(id); });
+    this.el.appVersion.textContent = App.VERSION;
 
     try {
       var lang = localStorage.getItem(App.LANG_KEY);
@@ -1104,6 +1124,7 @@ App.UI = {
     this.el.result.hidden = !has;
     this.el.btnPrint.hidden = !has;
     this.el.result.innerHTML = has ? App.scheduleHtml(this.schedule) : '';
+    document.title = has ? App.titleText(this.schedule) : 'Love All';
   },
 
   showError: function(key) {

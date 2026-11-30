@@ -271,6 +271,24 @@ describe('scheduleHtml', function() {
     assert.ok(html.indexOf('Ola &amp; &quot;Kuba&quot;') !== -1);
   });
 
+  it('puts the app name before the schedule title on paper and in the document title', function() {
+    var s = App.generate(input(13, [1, 2, 3], 2), 's');
+    assert.ok(App.scheduleHtml(s).indexOf('<h2 id="resultTitle"><span class="print-only">Love All - </span>Harmonogram gier <span class="subtitle">dla 13 graczy</span></h2>') !== -1);
+    assert.strictEqual(App.titleText(s), 'Love All - Harmonogram gier dla 13 graczy');
+    App.i18n.lang = 'en';
+    assert.strictEqual(App.titleText(s), 'Love All - Game schedule for 13 players');
+  });
+
+  it('prints the app link and the version under the table', function() {
+    var s = App.generate(input(8, [1, 2], 2), 's');
+    s.created = Date.UTC(2026, 10, 30, 12, 0, 0);
+    var footer = App.scheduleHtml(s).match(/<p class="print-footer">([\s\S]*?)<\/p>/)[1];
+    assert.strictEqual(footer.indexOf('<a href="https://alexey-bass.github.io/love-all/">alexey-bass.github.io/love-all</a>'), 0);
+    assert.ok(footer.indexOf(' · ' + App.VERSION + ' · ') !== -1);
+    assert.strictEqual(App.VERSION, 'dev'); // no <meta> outside a browser
+    assert.ok(footer.indexOf('2026') !== -1);
+  });
+
   it('renders in English', function() {
     App.i18n.lang = 'en';
     var html = App.scheduleHtml(App.generate(input(13, [1, 2, 3], 2), 's'));
@@ -339,7 +357,7 @@ describe('index.html', function() {
 
   it('has every element the UI binds to', function() {
     ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
-      'btnInfo', 'infoDialog', 'btnInfoClose'].forEach(function(id) {
+      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion'].forEach(function(id) {
       assert.ok(html.indexOf('id="' + id + '"') !== -1, id);
     });
   });
@@ -386,7 +404,7 @@ describe('index.html', function() {
 
   it('shows the copyright line with LinkedIn and GitHub links in the info dialog', function() {
     var line = html.match(/<p class="dialog-copyright">([\s\S]*?)<\/p>/)[1];
-    assert.ok(line.indexOf('&copy; <a href="https://www.linkedin.com/in/alexeybass/"') !== -1);
+    assert.ok(line.indexOf('<span id="appVersion"></span> &middot; &copy; <a href="https://www.linkedin.com/in/alexeybass/"') !== -1);
     assert.ok(line.indexOf('>Alexey Bass</a>') !== -1);
     assert.ok(line.indexOf('<a href="https://github.com/alexey-bass/love-all"') !== -1);
     assert.ok(line.indexOf('>GitHub</a>') !== -1);
@@ -403,7 +421,12 @@ describe('index.html', function() {
     var hook = fs.readFileSync(hookPath, 'utf8');
     assert.ok(hook.indexOf('bump "styles.css"') !== -1);
     assert.ok(hook.indexOf('bump "app.js"') !== -1);
+    assert.ok(hook.indexOf('meta name=\\"version\\"') !== -1, 'hook must stamp the version');
     assert.ok(fs.statSync(hookPath).mode & 0o111, 'hook must be executable');
+  });
+
+  it('carries a version stamp in the vYYMMDD-HHMM format', function() {
+    assert.match(html, /<meta name="version" content="v\d{6}-\d{4}">/);
   });
 
   it('loads no external scripts', function() {

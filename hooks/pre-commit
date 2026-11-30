@@ -1,7 +1,15 @@
 #!/bin/sh
-# Bump the ?v= cache-busting param in index.html for every asset in this commit,
-# so browsers fetch the new file instead of a cached one.
+# 1. Stamp the app version (vYYMMDD-HHMM, local time) into index.html when an
+#    app file is in this commit. It shows in the info dialog and on the printout.
+# 2. Bump the ?v= cache-busting param in index.html for every asset in this
+#    commit, so browsers fetch the new file instead of a cached one.
 # Enable once per clone: git config core.hooksPath hooks
+
+if git diff --cached --name-only | grep -qxE "index\.html|app\.js|styles\.css"; then
+  VERSION="v$(date +%y%m%d-%H%M)"
+  sed -i '' "s/\(meta name=\"version\" content=\"\)[^\"]*/\1${VERSION}/" index.html
+  git add index.html
+fi
 
 bump() {
   file="$1"
