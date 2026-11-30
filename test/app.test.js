@@ -1,0 +1,361 @@
+var { describe, it, beforeEach } = require('node:test');
+var assert = require('node:assert');
+var fs = require('fs');
+var path = require('path');
+
+var App = require('../app.js');
+
+var NAMES = ['Aleks', 'Ola', 'Kuba', 'Ania', 'Marek', 'Kinga', 'Karol', 'Irena', 'Maciej', 'Asia',
+  'Hubert', 'Arsen', 'Wojtek', 'Marcin', 'Basia', 'Tomek', 'Ewa', 'Piotr', 'Zosia', 'Jan', 'Magda'];
+
+function input(playerCount, courts, rounds) {
+  return { names: NAMES.slice(0, playerCount), courts: courts, rounds: rounds };
+}
+
+// Pair counts across the schedule: partners (same team) and opponents.
+function pairCounts(schedule) {
+  var partner = {};
+  var opponent = {};
+  function bump(map, a, b) {
+    var key = [a, b].sort().join('|');
+    map[key] = (map[key] || 0) + 1;
+  }
+  schedule.rounds.forEach(function(round) {
+    round.games.forEach(function(g) {
+      if (g.teamA.length === 2) bump(partner, g.teamA[0], g.teamA[1]);
+      if (g.teamB.length === 2) bump(partner, g.teamB[0], g.teamB[1]);
+      g.teamA.forEach(function(a) { g.teamB.forEach(function(b) { bump(opponent, a, b); }); });
+    });
+  });
+  function max(map) { return Object.keys(map).reduce(function(m, k) { return Math.max(m, map[k]); }, 0); }
+  return { maxPartner: max(partner), maxOpponent: max(opponent) };
+}
+
+beforeEach(function() {
+  App.i18n.lang = 'pl';
+});
+
+describe('parseNames', function() {
+  it('splits on new lines, commas and semicolons', function() {
+    assert.deepStrictEqual(App.parseNames('Aleks\nOla, Kuba;Ania\n\n').names, ['Aleks', 'Ola', 'Kuba', 'Ania']);
+  });
+
+  it('trims and collapses whitespace, keeps surnames', function() {
+    assert.deepStrictEqual(App.parseNames('  Aleks   B \n\tOla\t').names, ['Aleks B', 'Ola']);
+  });
+
+  it('strips list markers pasted from a chat', function() {
+    var res = App.parseNames('1. Aleks\n2) Ola\n#3 Kuba\n- Ania\n• Marek\n* Kinga');
+    assert.deepStrictEqual(res.names, ['Aleks', 'Ola', 'Kuba', 'Ania', 'Marek', 'Kinga']);
+  });
+
+  it('numbers a repeated name and reports it', function() {
+    var res = App.parseNames('Ola\nAleks\nola\nOla');
+    assert.deepStrictEqual(res.names, ['Ola', 'Aleks', 'ola (2)', 'Ola (3)']);
+    assert.deepStrictEqual(res.duplicates, ['ola', 'Ola']);
+  });
+
+  it('does not collide with a name that already has a counter', function() {
+    assert.deepStrictEqual(App.parseNames('Ola\nOla (2)\nOla').names, ['Ola', 'Ola (2)', 'Ola (3)']);
+  });
+
+  it('returns nothing for empty input', function() {
+    assert.deepStrictEqual(App.parseNames('').names, []);
+    assert.deepStrictEqual(App.parseNames(null).names, []);
+  });
+});
+
+describe('parseCourts', function() {
+  it('reads a range', function() {
+    assert.deepStrictEqual(App.parseCourts('1-4'), { courts: [1, 2, 3, 4], error: null });
+  });
+
+  it('reads separate numbers with spaces or commas', function() {
+    assert.deepStrictEqual(App.parseCourts('3 4 7').courts, [3, 4, 7]);
+    assert.deepStrictEqual(App.parseCourts('7,3, 4,').courts, [3, 4, 7]);
+  });
+
+  it('mixes ranges and numbers, drops repeats, sorts', function() {
+    assert.deepStrictEqual(App.parseCourts('9 1-3 2').courts, [1, 2, 3, 9]);
+  });
+
+  it('accepts a spaced range, a reversed range and an en dash', function() {
+    assert.deepStrictEqual(App.parseCourts('1 - 3').courts, [1, 2, 3]);
+    assert.deepStrictEqual(App.parseCourts('3-1').courts, [1, 2, 3]);
+    assert.deepStrictEqual(App.parseCourts('5–6').courts, [5, 6]);
+  });
+
+  it('treats a single number as that one court', function() {
+    assert.deepStrictEqual(App.parseCourts('4').courts, [4]);
+  });
+
+  it('rejects empty, zero and non-numeric input', function() {
+    ['', '   ', '0', 'abc', '1-', '2 x', '1.5'].forEach(function(text) {
+      assert.strictEqual(App.parseCourts(text).error, 'errCourts', JSON.stringify(text));
+    });
+  });
+
+  it('rejects more courts than the limit', function() {
+    assert.strictEqual(App.parseCourts('1-' + (App.LIMITS.maxCourts + 1)).error, 'errTooManyCourts');
+    assert.strictEqual(App.parseCourts('1-' + App.LIMITS.maxCourts).error, null);
+  });
+});
+
+describe('readInput', function() {
+  it('accepts a valid form', function() {
+    var res = App.readInput('Aleks\nOla\nKuba\nAnia', '1-2', '5');
+    assert.strictEqual(res.error, null);
+    assert.deepStrictEqual(res.courts, [1, 2]);
+    assert.strictEqual(res.rounds, 5);
+  });
+
+  it('needs at least 2 players', function() {
+    assert.strictEqual(App.readInput('Aleks', '1', '5').error, 'errPlayers');
+  });
+
+  it('caps the player count', function() {
+    var many = [];
+    for (var i = 0; i <= App.LIMITS.maxPlayers; i++) many.push('P' + i);
+    assert.strictEqual(App.readInput(many.join('\n'), '1-4', '5').error, 'errTooManyPlayers');
+  });
+
+  it('reports bad courts and bad rounds', function() {
+    assert.strictEqual(App.readInput('Aleks\nOla', 'x', '5').error, 'errCourts');
+    ['', '0', '31', '2.5', 'abc', '-3'].forEach(function(rounds) {
+      assert.strictEqual(App.readInput('Aleks\nOla', '1', rounds).error, 'errRounds', JSON.stringify(rounds));
+    });
+  });
+});
+
+describe('roundFormat', function() {
+  it('counts games and bench per round', function() {
+    assert.deepStrictEqual(App.roundFormat(13, 4), { games: 3, bench: 1 });
+    assert.deepStrictEqual(App.roundFormat(21, 4), { games: 4, bench: 5 });
+    assert.deepStrictEqual(App.roundFormat(21, 5), { games: 5, bench: 1 });
+    assert.deepStrictEqual(App.roundFormat(15, 4), { games: 4, bench: 0 }); // 3 x 2v2 + 2v1
+    assert.deepStrictEqual(App.roundFormat(2, 3), { games: 1, bench: 0 });
+  });
+});
+
+describe('generate: structure', function() {
+  var configs = [
+    [13, [1, 2, 3], 10],
+    [17, [1, 2, 3, 4], 10],
+    [14, [1, 2, 3, 4], 6],   // 3 x 2v2 + 1v1
+    [15, [1, 2, 3, 4], 6],   // 3 x 2v2 + 2v1
+    [8, [3, 4, 7, 9], 5],    // more courts than games
+    [5, [2], 7],
+    [2, [1], 3]
+  ];
+
+  configs.forEach(function(cfg) {
+    it(cfg[0] + ' players, courts ' + cfg[1].join(',') + ', ' + cfg[2] + ' rounds', function() {
+      var s = App.generate(input(cfg[0], cfg[1], cfg[2]), 'seed');
+      var fmt = App.roundFormat(cfg[0], cfg[1].length);
+      assert.strictEqual(s.rounds.length, cfg[2]);
+      assert.strictEqual(s.players.length, cfg[0]);
+      s.rounds.forEach(function(round) {
+        assert.strictEqual(round.games.length, fmt.games);
+        assert.strictEqual(round.bench.length, fmt.bench);
+        // Each player is in the round exactly once: in one game or on the bench.
+        var seen = round.bench.slice();
+        round.games.forEach(function(g) {
+          assert.ok(g.teamA.length >= 1 && g.teamA.length <= 2);
+          assert.ok(g.teamB.length >= 1 && g.teamB.length <= 2);
+          seen = seen.concat(g.teamA, g.teamB);
+        });
+        assert.deepStrictEqual(seen.slice().sort(), s.players.map(function(p) { return p.id; }).sort());
+        // Games take the entered courts in order, one game per court.
+        assert.deepStrictEqual(round.games.map(function(g) { return g.court; }), cfg[1].slice(0, fmt.games));
+      });
+    });
+  });
+
+  it('returns null when no game can be formed', function() {
+    assert.strictEqual(App.generate(input(1, [1], 3), 's'), null);
+    assert.strictEqual(App.generate(input(4, [], 3), 's'), null);
+  });
+});
+
+describe('generate: determinism', function() {
+  it('gives the same schedule for the same input and salt', function() {
+    var a = App.generate(input(13, [1, 2, 3], 8), 'x');
+    var b = App.generate(input(13, [1, 2, 3], 8), 'x');
+    assert.deepStrictEqual(a, b);
+  });
+
+  it('gives a different schedule for a different salt', function() {
+    var a = App.generate(input(13, [1, 2, 3], 8), 'x');
+    var b = App.generate(input(13, [1, 2, 3], 8), 'y');
+    assert.notDeepStrictEqual(a.rounds, b.rounds);
+  });
+
+  it('generateAsync returns the same schedule as generate', function(t, done) {
+    var expected = App.generate(input(17, [1, 2, 3, 4], 10), 'x');
+    var progress = [];
+    App.generateAsync(input(17, [1, 2, 3, 4], 10), 'x', function(f) { progress.push(f); }, function(s) {
+      assert.deepStrictEqual(s, expected);
+      assert.strictEqual(progress[progress.length - 1], 1);
+      done();
+    });
+  });
+
+  it('generateAsync reports null when no game can be formed', function(t, done) {
+    App.generateAsync(input(1, [1], 3), 'x', null, function(s) {
+      assert.strictEqual(s, null);
+      done();
+    });
+  });
+});
+
+describe('generate: fairness', function() {
+  [
+    [13, [1, 2, 3], 10],
+    [17, [1, 2, 3, 4], 10],
+    [21, [1, 2, 3, 4, 5], 8]
+  ].forEach(function(cfg) {
+    // Thresholds from Badmixton Flow's ALGO.md "Quality criteria": no partner
+    // repeats, no pair facing each other 4+ times, games spread of at most 3.
+    it(cfg[0] + ' players on ' + cfg[1].length + ' courts: quality criteria', function() {
+      ['a', 'b', 'c'].forEach(function(salt) {
+        var s = App.generate(input(cfg[0], cfg[1], cfg[2]), salt);
+        var st = App.stats(s);
+        var pairs = pairCounts(s);
+        assert.ok(st.max - st.min <= 3, 'games spread ' + st.min + '-' + st.max + ' (salt ' + salt + ')');
+        assert.strictEqual(pairs.maxPartner, 1, 'partner repeated (salt ' + salt + ')');
+        assert.ok(pairs.maxOpponent <= 3, 'opponents met ' + pairs.maxOpponent + 'x (salt ' + salt + ')');
+      });
+    });
+  });
+});
+
+describe('stats', function() {
+  it('counts games per player', function() {
+    var s = App.generate(input(5, [1], 5), 's');
+    var st = App.stats(s);
+    var total = Object.keys(st.games).reduce(function(sum, id) { return sum + st.games[id]; }, 0);
+    assert.strictEqual(total, 5 * 4);
+    assert.strictEqual(st.min, 4);
+    assert.strictEqual(st.max, 4);
+  });
+});
+
+describe('scheduleHtml', function() {
+  it('renders one row per game with court labels and a bench column', function() {
+    var s = App.generate(input(13, [3, 4, 7], 4), 's');
+    var html = App.scheduleHtml(s);
+    assert.strictEqual(html.match(/<tr/g).length, 1 + 4 * 3);
+    assert.ok(html.indexOf('>K3<') !== -1 && html.indexOf('>K4<') !== -1 && html.indexOf('>K7<') !== -1);
+    assert.ok(html.indexOf('>R4<') !== -1);
+    assert.ok(html.indexOf('Pauza') !== -1);
+    assert.strictEqual(html.match(/class="bench-cell/g).length, 4);
+    assert.ok(html.indexOf('dla 13 graczy') !== -1);
+  });
+
+  it('omits the bench column when nobody sits out', function() {
+    var html = App.scheduleHtml(App.generate(input(8, [1, 2], 3), 's'));
+    assert.strictEqual(html.indexOf('Pauza'), -1);
+    assert.strictEqual(html.indexOf('bench-cell'), -1);
+  });
+
+  it('marks the end of every round except the last', function() {
+    var html = App.scheduleHtml(App.generate(input(8, [1, 2], 3), 's'));
+    assert.strictEqual(html.match(/<tr class="round-end/g).length, 2);
+  });
+
+  it('escapes player names', function() {
+    var s = App.generate({ names: ['<img src=x onerror=alert(1)>', 'Ola & "Kuba"', 'Aleks', 'Ania'], courts: [1], rounds: 1 }, 's');
+    var html = App.scheduleHtml(s);
+    assert.strictEqual(html.indexOf('<img'), -1);
+    assert.ok(html.indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1);
+    assert.ok(html.indexOf('Ola &amp; &quot;Kuba&quot;') !== -1);
+  });
+
+  it('renders in English', function() {
+    App.i18n.lang = 'en';
+    var html = App.scheduleHtml(App.generate(input(13, [1, 2, 3], 2), 's'));
+    assert.ok(html.indexOf('Game schedule') !== -1);
+    assert.ok(html.indexOf('for 13 players') !== -1);
+    assert.ok(html.indexOf('>C1<') !== -1);
+    assert.ok(html.indexOf('Bench') !== -1);
+  });
+});
+
+describe('infoText and errorText', function() {
+  it('summarises the round format in Polish', function() {
+    var names = NAMES.slice(0, 13).join('\n');
+    assert.strictEqual(App.infoText(App.readInput(names, '1-3', '10')), '13 graczy · 3 korty · 3 gry na rundę · na pauzie: 1');
+    assert.strictEqual(App.infoText(App.readInput(names, '1-4', '10')), '13 graczy · 4 korty · 3 gry na rundę · na pauzie: 1');
+    assert.strictEqual(App.infoText(App.readInput('Aleks\nOla\nKuba\nAnia', '5', '10')), '4 gracze · 1 kort · 1 gra na rundę');
+  });
+
+  it('summarises in English and lists repeated names', function() {
+    App.i18n.lang = 'en';
+    assert.strictEqual(App.infoText(App.readInput('Aleks\nOla\nOla', '1-2', '3')),
+      '3 players · 2 courts · 1 game per round · Repeated names: Ola');
+  });
+
+  it('shows only the player count while courts are invalid, and nothing when empty', function() {
+    assert.strictEqual(App.infoText(App.readInput('Aleks\nOla', '', '3')), '2 gracze');
+    assert.strictEqual(App.infoText(App.readInput('', '1-4', '3')), '');
+  });
+
+  it('fills the limit into error messages', function() {
+    assert.strictEqual(App.errorText('errRounds'), 'Liczba rund: od 1 do 30.');
+    assert.strictEqual(App.errorText('errTooManyPlayers'), 'Maksymalnie 60 graczy.');
+    assert.strictEqual(App.errorText('errPlayers'), 'Podaj co najmniej 2 graczy.');
+  });
+});
+
+describe('i18n', function() {
+  it('has the same keys in both languages', function() {
+    var tr = App.i18n.translations;
+    assert.deepStrictEqual(Object.keys(tr.en).sort(), Object.keys(tr.pl).sort());
+  });
+
+  it('pluralises Polish and English', function() {
+    assert.strictEqual(App.i18n.plural(1, 'players'), '1 gracz');
+    assert.strictEqual(App.i18n.plural(3, 'players'), '3 gracze');
+    assert.strictEqual(App.i18n.plural(5, 'players'), '5 graczy');
+    assert.strictEqual(App.i18n.plural(12, 'players'), '12 graczy');
+    assert.strictEqual(App.i18n.plural(22, 'players'), '22 gracze');
+    App.i18n.lang = 'en';
+    assert.strictEqual(App.i18n.plural(1, 'courts'), '1 court');
+    assert.strictEqual(App.i18n.plural(4, 'courts'), '4 courts');
+  });
+});
+
+describe('isSchedule', function() {
+  it('accepts a generated schedule and rejects broken saved data', function() {
+    assert.strictEqual(App.isSchedule(App.generate(input(4, [1], 1), 's')), true);
+    [null, undefined, {}, { players: [], courts: [] }, { players: [], courts: [], rounds: [{}] }, 'x'].forEach(function(bad) {
+      assert.strictEqual(App.isSchedule(bad), false);
+    });
+  });
+});
+
+describe('index.html', function() {
+  var html = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
+
+  it('has every element the UI binds to', function() {
+    ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result'].forEach(function(id) {
+      assert.ok(html.indexOf('id="' + id + '"') !== -1, id);
+    });
+  });
+
+  it('ships the default Polish text for every data-i18n element', function() {
+    var re = /data-i18n="([^"]+)"[^>]*>([^<]*)</g;
+    var m;
+    var count = 0;
+    while ((m = re.exec(html)) !== null) {
+      assert.strictEqual(m[2], App.i18n.translations.pl[m[1]], m[1]);
+      count++;
+    }
+    assert.ok(count >= 6);
+  });
+
+  it('loads no external scripts', function() {
+    assert.deepStrictEqual(html.match(/<script[^>]*src="([^"]+)"/g), ['<script src="app.js"']);
+    assert.strictEqual(html.indexOf('firebase'), -1);
+  });
+});

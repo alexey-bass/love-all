@@ -1,0 +1,377 @@
+/* Love All: mobile-first, light theme, A4 print layout */
+
+:root {
+  color-scheme: light;
+  --primary: #2563eb;
+  --team-a: #dbeafe;
+  --team-b: #fef3c7;
+  --danger: #b91c1c;
+  --bg: #f0f2f5;
+  --card: #ffffff;
+  --text: #222222;
+  --text-secondary: #4b5563;
+  --border: #d1d5db;
+  --rule: #666666;
+  --tint: #f5f5f5;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+/* --- Header --- */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.topbar h1 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.lang-switcher {
+  display: flex;
+  gap: 4px;
+}
+
+.lang-btn {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lang-btn[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--text);
+}
+
+/* --- Layout --- */
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  gap: 16px;
+}
+
+/* Grid items default to min-width:auto, which would let a wide table push
+   the page sideways instead of scrolling inside .table-wrap. */
+main > * {
+  min-width: 0;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* --- Form --- */
+.field {
+  margin-bottom: 12px;
+}
+
+.field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+textarea,
+input[type="text"],
+input[type="number"] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #6b7280;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px keeps iOS from zooming on focus */
+}
+
+textarea {
+  resize: vertical;
+  min-height: 160px;
+}
+
+textarea:focus,
+input:focus,
+.btn:focus-visible,
+.lang-btn:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 1px;
+}
+
+.hint {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.info {
+  min-height: 22px; /* reserved so the buttons do not jump when the text appears */
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.error {
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* --- Buttons --- */
+.btn-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.btn-primary { background: var(--primary); }
+.btn-secondary { background: #6b7280; }
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+progress {
+  flex: 1 1 120px;
+  height: 10px;
+  accent-color: var(--primary);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* --- Schedule --- */
+.result h2 {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+.result h2 .subtitle {
+  font-weight: 400;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.schedule {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule th,
+.schedule td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.schedule thead th {
+  background: var(--tint);
+  font-weight: 600;
+  border-bottom: 2px solid var(--rule);
+}
+
+.schedule .round-cell,
+.schedule .court-cell {
+  width: 48px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.schedule tbody .round-cell,
+.schedule .bench-cell {
+  vertical-align: top;
+  background: var(--card);
+}
+
+.schedule .bench-cell {
+  font-size: 13px;
+}
+
+.schedule .score-cell {
+  min-width: 64px;
+}
+
+.schedule td.team-a { background: var(--team-a); }
+.schedule td.team-b { background: var(--team-b); }
+
+/* Bold rule under the last game of a round; the round and bench cells span
+   the whole round, so they carry the same rule. */
+.schedule tr.round-end td,
+.schedule .round-cell.round-end,
+.schedule .bench-cell.round-end {
+  border-bottom: 2px solid var(--rule);
+}
+
+.summary {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.print-footer {
+  display: none;
+}
+
+/* Phones: the score column is for handwriting on paper, so drop it on a
+   narrow screen and give the names the room. */
+@media (max-width: 600px) {
+  .schedule .score-cell {
+    display: none;
+  }
+
+  .schedule th,
+  .schedule td {
+    padding: 6px;
+  }
+
+  .schedule .round-cell,
+  .schedule .court-cell {
+    width: 38px;
+  }
+}
+
+.footer {
+  padding: 8px 16px 24px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.footer a {
+  color: var(--text);
+}
+
+/* --- Print: only the schedule, A4 portrait --- */
+@page {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+    font-size: 12px;
+    min-height: 0;
+  }
+
+  main {
+    max-width: none;
+    padding: 0;
+    display: block;
+  }
+
+  .card {
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .table-wrap {
+    overflow: visible;
+  }
+
+  .schedule th,
+  .schedule td {
+    border-color: #cccccc;
+    padding: 5px 6px;
+    font-size: 12px;
+  }
+
+  .schedule tr {
+    break-inside: avoid;
+  }
+
+  /* Team colours are for the screen. On paper rounds alternate white and
+     light grey so a round is easy to find. */
+  .schedule td.team-a,
+  .schedule td.team-b {
+    background: transparent;
+  }
+
+  .schedule thead th,
+  .schedule tbody tr.round-tint td,
+  .schedule tbody tr.round-tint th {
+    background: var(--tint);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .schedule .bench-cell {
+    font-size: 11px;
+  }
+
+  .summary {
+    font-size: 11px;
+  }
+
+  .print-footer {
+    display: block;
+    margin-top: 12px;
+    font-size: 10px;
+    color: #808080;
+  }
+}
