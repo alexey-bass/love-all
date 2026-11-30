@@ -39,6 +39,14 @@ npm start   # http://localhost:8080
 npm test    # node:test, no dependencies
 ```
 
+## Cache busting
+
+`index.html` loads `styles.css?v=N` and `app.js?v=N`. The pre-commit hook raises `N` for each of the two files included in a commit. Enable it once per clone:
+
+```bash
+git config core.hooksPath hooks
+```
+
 ## Files
 
 ```
@@ -46,6 +54,7 @@ index.html         page
 styles.css         screen and A4 print styles
 app.js             parsing, generator, rendering, UI
 test/app.test.js   tests
+hooks/pre-commit   bumps the ?v= params
 ```
 
 ## Algorithm

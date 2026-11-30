@@ -393,8 +393,23 @@ describe('index.html', function() {
     assert.strictEqual(line.match(/rel="noopener"/g).length, 2);
   });
 
+  it('loads the stylesheet and the script with a ?v= cache-busting param', function() {
+    assert.match(html, /<link rel="stylesheet" href="styles\.css\?v=\d+">/);
+    assert.match(html, /<script src="app\.js\?v=\d+" defer><\/script>/);
+  });
+
+  it('has a pre-commit hook that bumps the param for both assets', function() {
+    var hookPath = path.resolve(__dirname, '..', 'hooks', 'pre-commit');
+    var hook = fs.readFileSync(hookPath, 'utf8');
+    assert.ok(hook.indexOf('bump "styles.css"') !== -1);
+    assert.ok(hook.indexOf('bump "app.js"') !== -1);
+    assert.ok(fs.statSync(hookPath).mode & 0o111, 'hook must be executable');
+  });
+
   it('loads no external scripts', function() {
-    assert.deepStrictEqual(html.match(/<script[^>]*src="([^"]+)"/g), ['<script src="app.js"']);
+    var scripts = html.match(/<script[^>]*src="[^"]+"/g);
+    assert.strictEqual(scripts.length, 1);
+    assert.match(scripts[0], /^<script src="app\.js\?v=\d+"$/);
     assert.strictEqual(html.indexOf('firebase'), -1);
   });
 });
