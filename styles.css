@@ -260,6 +260,12 @@ input:focus,
 
 .btn-primary { background: var(--primary); }
 .btn-secondary { background: #6b7280; }
+.btn-danger { background: var(--danger); }
+
+/* Reset sits at the far end of the row, away from Shuffle. */
+.btn-reset {
+  margin-left: auto;
+}
 
 .btn:disabled {
   opacity: 0.5;

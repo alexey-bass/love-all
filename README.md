@@ -13,6 +13,7 @@ Type or paste the names, enter the court numbers and the number of rounds, press
 - 2v2 by default. Leftover players get a 2v1 or 1v1 game when a court is free (15 players on 4 courts = three 2v2 and one 2v1).
 - A line under the form with the round format before you shuffle, e.g. `21 graczy · 4 korty · 4 gry na rundę · na pauzie: 5`.
 - An info button (`i`) in the header that explains the fields and the rules.
+- A Reset button that clears the players and the schedule and restores the default settings, after a confirmation.
 - Polish and English.
 - The last input and schedule stay in `localStorage`, so a reload keeps them.
 

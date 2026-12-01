@@ -429,7 +429,7 @@ describe('index.html', function() {
 
   it('has every element the UI binds to', function() {
     ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
-      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName'].forEach(function(id) {
+      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName', 'btnReset'].forEach(function(id) {
       assert.ok(html.indexOf('id="' + id + '"') !== -1, id);
     });
   });
@@ -459,7 +459,7 @@ describe('index.html', function() {
       assert.ok(right[1].indexOf(id) !== -1, id);
       assert.strictEqual(left[1].indexOf(id), -1, id);
     });
-    ['id="error"', 'id="btnGenerate"', 'id="btnPrint"', 'id="progress"'].forEach(function(id) {
+    ['id="error"', 'id="btnGenerate"', 'id="btnPrint"', 'id="progress"', 'id="btnReset"'].forEach(function(id) {
       assert.ok(actions[1].indexOf(id) !== -1, id);
       assert.strictEqual(left[1].indexOf(id), -1, id);
       assert.strictEqual(right[1].indexOf(id), -1, id);
@@ -471,7 +471,7 @@ describe('index.html', function() {
     assert.ok(header.indexOf('id="btnInfo"') !== -1);
     var dialog = html.match(/<dialog[\s\S]*?<\/dialog>/)[0];
     var keys = Object.keys(App.i18n.translations.pl).filter(function(k) { return /^info[A-Z]/.test(k) && k !== 'infoTooltip'; });
-    assert.strictEqual(keys.length, 10);
+    assert.strictEqual(keys.length, 11);
     keys.forEach(function(k) {
       assert.ok(dialog.indexOf('data-i18n="' + k + '"') !== -1, k);
     });
@@ -503,6 +503,22 @@ describe('index.html', function() {
 
   it('carries a version stamp in the vYYMMDD-HHMM format', function() {
     assert.match(html, /<meta name="version" content="v\d{6}-\d{4}">/);
+  });
+
+  it('has a red Reset button last in the button row', function() {
+    var row = html.match(/<div class="form-actions">([\s\S]*?)<\/form>/)[1];
+    assert.ok(row.indexOf('<button type="button" class="btn btn-danger btn-reset" id="btnReset" data-i18n="reset">Resetuj</button>') !== -1);
+    assert.ok(row.indexOf('id="btnReset"') > row.indexOf('id="btnPrint"'));
+    assert.ok(row.indexOf('id="btnPrint"') > row.indexOf('id="btnGenerate"'));
+  });
+
+  it('ships the same form defaults as App.DEFAULTS, which Reset restores', function() {
+    assert.deepStrictEqual(App.DEFAULTS, { names: '', courts: '1-4', rounds: '10', swapNames: false, trimLastName: true });
+    assert.match(html, /<textarea id="names"[^>]*><\/textarea>/);
+    assert.ok(html.indexOf('id="courts" value="' + App.DEFAULTS.courts + '"') !== -1);
+    assert.ok(html.indexOf('id="rounds" value="' + App.DEFAULTS.rounds + '"') !== -1);
+    assert.ok(html.indexOf('<input type="checkbox" id="swapNames">') !== -1);
+    assert.ok(html.indexOf('<input type="checkbox" id="trimLastName" checked>') !== -1);
   });
 
   it('has no page footer', function() {

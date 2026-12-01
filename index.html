@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Love All</title>
   <meta name="description" content="Paste player names, enter court numbers and the number of rounds, and get a printable doubles schedule with fair partner rotation for badminton, padel, tennis or table tennis.">
-  <meta name="version" content="v261130-1741">
+  <meta name="version" content="v261201-1226">
   <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
   <link rel="icon" type="image/png" sizes="96x96" href="img/favicon-96.png">
   <link rel="apple-touch-icon" href="img/favicon-192.png">
   <meta name="theme-color" content="#2563eb">
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script src="app.js?v=3" defer></script>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script src="app.js?v=4" defer></script>
 </head>
 <body>
 
@@ -65,6 +65,7 @@
             <button type="submit" class="btn btn-primary" id="btnGenerate" data-i18n="generate">Losuj</button>
             <button type="button" class="btn btn-secondary" id="btnPrint" data-i18n="print" hidden>Drukuj</button>
             <progress id="progress" max="1" value="0" aria-label="Postęp losowania" hidden></progress>
+            <button type="button" class="btn btn-danger btn-reset" id="btnReset" data-i18n="reset">Resetuj</button>
           </div>
         </div>
       </form>
@@ -84,6 +85,7 @@
       <li data-i18n="infoFair">Algorytm unika powtórek partnerów i przeciwników oraz równo rozkłada gry i pauzy.</li>
       <li data-i18n="infoFormats">Gra się 2 na 2. Gdy zostaje 2 albo 3 graczy i jest wolny kort, grają 1 na 1 albo 2 na 1.</li>
       <li data-i18n="infoPrint">Drukuj drukuje samą tabelę na A4, z pustą kolumną na wynik.</li>
+      <li data-i18n="infoReset">Resetuj czyści graczy i harmonogram i przywraca ustawienia domyślne.</li>
       <li data-i18n="infoStorage">Lista graczy i harmonogram zostają tylko na tym urządzeniu.</li>
     </ul>
     <div class="btn-row">

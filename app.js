@@ -12,6 +12,8 @@ App.VERSION = (function() {
 App.URL = 'https://alexey-bass.github.io/love-all/';
 
 App.LIMITS = { maxPlayers: 60, maxCourts: 20, maxRounds: 30 };
+// What the form shows on a first visit and after Reset. index.html carries the same values.
+App.DEFAULTS = { names: '', courts: '1-4', rounds: '10', swapNames: false, trimLastName: true };
 App.STORAGE_KEY = 'loveall_state';
 App.LANG_KEY = 'loveall_lang';
 
@@ -34,6 +36,8 @@ App.i18n = {
       generate: 'Losuj',
       generating: 'Losowanie…',
       print: 'Drukuj',
+      reset: 'Resetuj',
+      resetConfirm: 'Wyczyścić graczy i harmonogram i przywrócić ustawienia domyślne?',
       progressLabel: 'Postęp losowania',
       players: ['gracz', 'gracze', 'graczy'],
       playersFor: ['gracza', 'graczy', 'graczy'],
@@ -65,6 +69,7 @@ App.i18n = {
       infoFair: 'Algorytm unika powtórek partnerów i przeciwników oraz równo rozkłada gry i pauzy.',
       infoFormats: 'Gra się 2 na 2. Gdy zostaje 2 albo 3 graczy i jest wolny kort, grają 1 na 1 albo 2 na 1.',
       infoPrint: 'Drukuj drukuje samą tabelę na A4, z pustą kolumną na wynik.',
+      infoReset: 'Resetuj czyści graczy i harmonogram i przywraca ustawienia domyślne.',
       infoStorage: 'Lista graczy i harmonogram zostają tylko na tym urządzeniu.',
       close: 'Zamknij'
     },
@@ -79,6 +84,8 @@ App.i18n = {
       generate: 'Shuffle',
       generating: 'Shuffling…',
       print: 'Print',
+      reset: 'Reset',
+      resetConfirm: 'Clear the players and the schedule and restore the default settings?',
       progressLabel: 'Shuffle progress',
       players: ['player', 'players'],
       playersFor: ['player', 'players'],
@@ -110,6 +117,7 @@ App.i18n = {
       infoFair: 'The algorithm avoids repeated partners and opponents and spreads games and breaks evenly.',
       infoFormats: 'Games are 2 v 2. When 2 or 3 players are left over and a court is free, they play 1 v 1 or 2 v 1.',
       infoPrint: 'Print prints only the table on A4, with an empty column for the score.',
+      infoReset: 'Reset clears the players and the schedule and restores the default settings.',
       infoStorage: 'The player list and the schedule stay on this device only.',
       close: 'Close'
     }
@@ -1071,7 +1079,7 @@ App.UI = {
   init: function() {
     var self = this;
     var ids = ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
-      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName'];
+      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName', 'btnReset'];
     this.el = {};
     ids.forEach(function(id) { self.el[id] = document.getElementById(id); });
     this.el.appVersion.textContent = App.VERSION;
@@ -1095,6 +1103,7 @@ App.UI = {
       self.generate();
     });
     this.el.btnPrint.addEventListener('click', function() { window.print(); });
+    this.el.btnReset.addEventListener('click', function() { self.reset(); });
 
     // Info dialog: native <dialog>, so Esc and focus handling come from the browser.
     var dialog = this.el.infoDialog;
@@ -1163,6 +1172,7 @@ App.UI = {
     this.busy = busy;
     this.el.btnGenerate.disabled = busy;
     this.el.btnPrint.disabled = busy;
+    this.el.btnReset.disabled = busy;
     this.el.btnGenerate.textContent = App.t(busy ? 'generating' : 'generate');
     this.el.progress.hidden = !busy;
     this.el.progress.value = 0;
@@ -1189,6 +1199,26 @@ App.UI = {
       self.save();
       if (self.el.result.scrollIntoView) self.el.result.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+  },
+
+  // Back to a first visit: empty player list, default courts, rounds and name
+  // options, no schedule, nothing saved. The language stays. Asks first when
+  // there is a player list or a schedule to lose.
+  reset: function() {
+    if (this.busy) return;
+    var hasData = this.el.names.value.trim() !== '' || !!this.schedule;
+    if (hasData && !window.confirm(App.t('resetConfirm'))) return;
+    this.el.names.value = App.DEFAULTS.names;
+    this.el.courts.value = App.DEFAULTS.courts;
+    this.el.rounds.value = App.DEFAULTS.rounds;
+    this.el.swapNames.checked = App.DEFAULTS.swapNames;
+    this.el.trimLastName.checked = App.DEFAULTS.trimLastName;
+    this.schedule = null;
+    this.showError(null);
+    this.renderInfo();
+    this.renderResult();
+    try { localStorage.removeItem(App.STORAGE_KEY); } catch (e) { /* storage unavailable */ }
+    this.el.names.focus();
   },
 
   save: function() {
