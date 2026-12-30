@@ -380,6 +380,7 @@ progress {
 .schedule thead th {
   background: var(--tint);
   font-weight: 600;
+  text-align: center;
   border-bottom: 2px solid var(--rule);
 }
 
