@@ -397,6 +397,39 @@ describe('generate: ratings', function() {
     return sum / games;
   }
 
+  // Mean over the 2v2 games of |team A rating sum - team B rating sum|.
+  function meanTeamDiff(schedule, ratings) {
+    var byId = {};
+    schedule.players.forEach(function(p, i) { byId[p.id] = ratings[i]; });
+    var sum = 0, games = 0;
+    schedule.rounds.forEach(function(round) {
+      round.games.forEach(function(g) {
+        if (g.teamA.length !== 2 || g.teamB.length !== 2) return;
+        sum += Math.abs(byId[g.teamA[0]] + byId[g.teamA[1]] - byId[g.teamB[0]] - byId[g.teamB[1]]);
+        games++;
+      });
+    });
+    return sum / games;
+  }
+
+  it('_ratingTerms: court spread squared plus team sum difference squared, then the plain difference', function() {
+    var rating = { p1: 100, p2: 400, p3: 200, p4: 300 };
+    var even = { rating: rating, games: [{ teamA: ['p1', 'p2'], teamB: ['p3', 'p4'] }] };
+    var uneven = { rating: rating, games: [{ teamA: ['p1', 'p3'], teamB: ['p2', 'p4'] }] };
+    assert.deepStrictEqual(App.Gen._ratingTerms(even), [300 * 300, 0]);
+    assert.deepStrictEqual(App.Gen._ratingTerms(uneven), [300 * 300 + 400 * 400, 400]);
+    // A 2v1 game has no team sums to compare.
+    assert.deepStrictEqual(App.Gen._ratingTerms({ rating: rating, games: [{ teamA: ['p1', 'p2'], teamB: ['p4'] }] }), [300 * 300, 0]);
+  });
+
+  it('evens out the rating sums of the two teams', function() {
+    ['a', 'b', 'c'].forEach(function(salt) {
+      var plain = meanTeamDiff(App.generate(input(16, [1, 2, 3, 4], 10), salt), RATINGS);
+      var diff = meanTeamDiff(App.generate(rated(RATINGS), salt), RATINGS);
+      assert.ok(diff <= plain * 0.6, 'team sum difference ' + diff.toFixed(2) + ' vs ' + plain.toFixed(2) + ' (salt ' + salt + ')');
+    });
+  });
+
   it('ratingMap: hundredths, the median for an unrated player, null when nobody is rated', function() {
     var players = [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }, { id: 'p4' }];
     assert.deepStrictEqual(App.ratingMap(players, [1, null, 2.5, 4]), { p1: 100, p2: 250, p3: 250, p4: 400 });

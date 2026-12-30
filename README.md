@@ -68,7 +68,7 @@ npm run mixing -- --runs 20                        # quicker
 npm run mixing -- --players 13 --courts 3 --rounds 10
 ```
 
-Draws schedules with and without ratings and prints, per row: how often one pair partners and faces each other (next to the fewest possible), partners kept two rounds in a row, the same four meeting again, how many of the other players a player meets, and the rating gap on a court. Exits with code 1 when a gate in `scripts/mixing.js` fails; `--no-gates` prints the report only.
+Draws schedules with and without ratings and prints, per row: how often one pair partners and faces each other (next to the fewest possible), partners kept two rounds in a row, the same four meeting again, how many of the other players a player meets, the rating gap on a court and the difference between the two pairs' rating sums. Exits with code 1 when a gate in `scripts/mixing.js` fails; `--no-gates` prints the report only.
 
 ## Version and cache busting
 
@@ -102,8 +102,10 @@ The generator in `app.js` (`App.Gen`) is a copy of `App.Shuffle` from [Badmixton
 
 When at least one player has a rating, two criteria join the list:
 
-- gap: the sum over games of (highest rating on the court - lowest) squared;
-- balance: the sum over 2v2 games of the difference between the two teams' rating sums.
+- level: the sum over games of (highest rating on the court - lowest) squared plus, for a 2v2 game, (rating sum of one pair - rating sum of the other) squared. One number, so close levels on a court and two even pairs trade against each other;
+- balance: the sum over 2v2 games of the difference between the two pairs' rating sums, a tie-break.
+
+Why both: in 17,022 BWF doubles matches (2007-2026, individual Elo per player) the difference between the pairs' ratings explains the score (correlation with the points margin per game 0.62), the stronger and the weaker partner weigh the same, and a mixed pair against an even pair of the same sum wins 50%. Those players differ far less than club players do, so the data say nothing about a much weaker player on a court; close levels stay in for that.
 
 They rank below partner repeats, the same four players meeting again and equal games per player, and above opponent repeats. The price is that the same people face each other more often; a pair of opponents meets at most 4 times (`App.Gen.OPP_CAP`) where the schedule allows it.
 
@@ -111,9 +113,9 @@ Measured on 6 draws of 10 rounds with ratings 1 to 5:
 
 | Players, courts | Mean gap on a court | Games with a gap of 3+ | Team sum difference | Same opponent, max |
 |---|---|---|---|---|
-| 16, 4 | 2.60 -> 1.80 | 53% -> 11% | 2.04 -> 0.83 | 3 -> 4 |
-| 13, 3 | 2.57 -> 1.99 | 54% -> 22% | 1.96 -> 1.03 | 3 -> 4 |
-| 21, 4 | 2.54 -> 1.07 | 51% -> 0% | 2.01 -> 0.33 | 2 -> 4 |
+| 16, 4 | 2.36 -> 1.69 | 43% -> 16% | 1.80 -> 0.60 | 3 -> 4 |
+| 13, 3 | 2.63 -> 2.02 | 52% -> 23% | 2.12 -> 0.85 | 3 -> 4 |
+| 21, 4 | 2.32 -> 1.08 | 41% -> 2% | 1.83 -> 0.25 | 2 -> 4 |
 
 No partner repeats in any of them.
 

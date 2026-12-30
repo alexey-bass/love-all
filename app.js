@@ -65,7 +65,7 @@ App.i18n = {
       infoTitle: 'Jak to działa',
       infoNames: 'Wpisz albo wklej graczy: jeden w linii albo po przecinku. Numeracja z listy (1., 2), #3) znika, a powtórzone imię dostaje numer, np. Ola (2).',
       infoNameOptions: 'Zamień imię i nazwisko miejscami jest dla list w kolejności Nazwisko Imię. Skróć nazwisko do jednej litery zostawia imię i pierwszą literę nazwiska, np. Ola K.',
-      infoRatings: 'Ranking gracza: dopisz po imieniu # i liczbę, np. Ola K #2 albo Kuba #7.5. Skala jest dowolna, np. od #1 (najlepszy) do #10 (najsłabszy). Na jednym korcie spotykają się wtedy gracze o zbliżonym rankingu. Gracz bez liczby dostaje środkowy ranking z listy. Rankingu nie ma w harmonogramie ani na wydruku.',
+      infoRatings: 'Ranking gracza: dopisz po imieniu # i liczbę, np. Ola K #2 albo Kuba #7.5. Skala jest dowolna, np. od #1 (najlepszy) do #10 (najsłabszy). Na jednym korcie spotykają się wtedy gracze o zbliżonym rankingu, a obie pary mają podobną sumę rankingów. Gracz bez liczby dostaje środkowy ranking z listy. Rankingu nie ma w harmonogramie ani na wydruku.',
       infoFriends: 'Chcecie częściej grać razem? Dopiszcie ten sam numer, np. #1, tylko przy swoich imionach. Harmonogram będzie częściej stawiał was na jednym korcie, zwykle po przeciwnych stronach siatki.',
       infoCourts: 'Podaj numery kortów z hali, np. 1-4 albo 3 4 7. Sama liczba 4 to jeden kort o numerze 4.',
       infoRounds: 'Podaj liczbę rund. W jednej rundzie każdy gra najwyżej raz, a kto się nie zmieścił, pauzuje.',
@@ -117,7 +117,7 @@ App.i18n = {
       infoTitle: 'How it works',
       infoNames: 'Type or paste the players: one per line, or separated by commas. List numbering (1., 2), #3) is removed, and a repeated name gets a number, e.g. Ola (2).',
       infoNameOptions: 'Swap first and last name is for lists written as Surname Firstname. Trim last name to one letter keeps the first name and the first letter of the surname, e.g. Ola K.',
-      infoRatings: 'Player rating: add # and a number after the name, e.g. Ola K #2 or Kuba #7.5. Any scale works, e.g. from #1 (the best) to #10 (the weakest). Players with similar ratings then meet on one court. A player without a number gets the middle rating of the list. Ratings are not shown in the schedule or on the printout.',
+      infoRatings: 'Player rating: add # and a number after the name, e.g. Ola K #2 or Kuba #7.5. Any scale works, e.g. from #1 (the best) to #10 (the weakest). Players with similar ratings then meet on one court, and the two pairs get a similar rating sum. A player without a number gets the middle rating of the list. Ratings are not shown in the schedule or on the printout.',
       infoFriends: 'Want to play together more often? Add the same number, e.g. #1, to your names only. The schedule will put you on one court more often, usually on opposite sides of the net.',
       infoCourts: 'Enter the court numbers the hall gave you, e.g. 1-4 or 3 4 7. A single 4 means one court, number 4.',
       infoRounds: 'Enter the number of rounds. In one round everyone plays at most once, and whoever does not fit sits out.',
@@ -966,9 +966,14 @@ App.Gen = {
 // With state.rating (player id -> integer rating) set, the objective gets two
 // more criteria, both lower-is-better and both blind to which end of the
 // scale is the strong one:
-//   gap      sum over games of (highest rating - lowest rating) squared.
-//            Squared, so one 5-vs-1 court costs more than two 3-vs-1 courts.
-//   balance  sum over 2v2 games of |team A rating sum - team B rating sum|.
+//   level    sum over games of (highest rating - lowest rating) squared
+//            plus, for a 2v2 game, (team A rating sum - team B rating sum)
+//            squared. One number, so a court of close levels and two even
+//            teams trade against each other; ranked one after the other,
+//            the team sums only broke ties and stayed uneven. Squared, so
+//            one 5-vs-1 court costs more than two 3-vs-1 courts.
+//   balance  sum over 2v2 games of |team A rating sum - team B rating sum|,
+//            a tie-break.
 // They rank below partner repeats, group repeats and equal games per player,
 // and above opponent repeats: close levels on a court mean the same people
 // face each other more often. OPP_CAP bounds that: meeting one opponent more
@@ -982,7 +987,7 @@ App.Gen._baseLexTuple = App.Gen._lexTuple;
 
 App.Gen._ratingTerms = function(state) {
   var rating = state.rating;
-  var gap = 0, balance = 0;
+  var level = 0, balance = 0;
   for (var i = 0; i < state.games.length; i++) {
     var g = state.games[i];
     var lo = Infinity, hi = -Infinity, sumA = 0, sumB = 0, nA = 0, nB = 0, v, k;
@@ -998,10 +1003,14 @@ App.Gen._ratingTerms = function(state) {
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
-    if (hi > lo) gap += (hi - lo) * (hi - lo);
-    if (nA === 2 && nB === 2) balance += Math.abs(sumA - sumB);
+    if (hi > lo) level += (hi - lo) * (hi - lo);
+    if (nA === 2 && nB === 2) {
+      var diff = Math.abs(sumA - sumB);
+      level += diff * diff;
+      balance += diff;
+    }
   }
-  return [gap, balance];
+  return [level, balance];
 };
 
 // Times a pair stays partners in two rounds in a row. Love All only, with or

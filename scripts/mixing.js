@@ -42,7 +42,7 @@ function measure(schedule, ratings) {
   var played = new Array(N).fill(0);
   var seenFour = {}, fourRepeats = 0, fours = 0;
   var backToBack = 0, prevPartners = {};
-  var partnerships = 0, games = 0, gapSum = 0, wideGaps = 0;
+  var partnerships = 0, games = 0, gapSum = 0, wideGaps = 0, teamDiffSum = 0;
 
   schedule.rounds.forEach(function(round) {
     var nowPartners = {};
@@ -76,6 +76,9 @@ function measure(schedule, ratings) {
       var gap = Math.max.apply(null, vals) - Math.min.apply(null, vals);
       gapSum += gap;
       if (gap >= WIDE_GAP) wideGaps++;
+      if (a.length === 2 && b.length === 2) {
+        teamDiffSum += Math.abs(ratings[a[0]] + ratings[a[1]] - ratings[b[0]] - ratings[b[1]]);
+      }
     });
     prevPartners = nowPartners;
   });
@@ -120,7 +123,8 @@ function measure(schedule, ratings) {
     neverMetShare: pairs ? neverMet / pairs : 0,
     gamesSpread: Math.max.apply(null, played) - Math.min.apply(null, played),
     gap: games ? gapSum / games : 0,
-    wideGapShare: games ? wideGaps / games : 0
+    wideGapShare: games ? wideGaps / games : 0,
+    teamDiff: fours ? teamDiffSum / fours : 0
   };
 }
 
@@ -189,7 +193,8 @@ var COLUMNS = [
   ['met everyone', function(r) { return pct(r.avg.metCover) + ' (' + pct(r.worst.metCoverWorst) + ')'; }],
   ['never met', function(r) { return pct(r.avg.neverMetShare); }],
   ['rating gap', function(r) { return r.avg.gap.toFixed(2); }],
-  ['gap ' + WIDE_GAP + '+', function(r) { return pct(r.avg.wideGapShare); }]
+  ['gap ' + WIDE_GAP + '+', function(r) { return pct(r.avg.wideGapShare); }],
+  ['team diff', function(r) { return r.avg.teamDiff.toFixed(2); }]
 ];
 
 var LEGEND = [
@@ -201,7 +206,8 @@ var LEGEND = [
   'partners covered share of the partners a player could have had that they did have: average (worst player of any draw)',
   'met everyone     share of the other players a player shared a court with: average (worst player of any draw)',
   'never met        share of pairs that never shared a court',
-  'rating gap       strongest minus weakest player on a court, average, ratings 1 to 10; "gap ' + WIDE_GAP + '+" is the share of games with ' + WIDE_GAP + ' or more'
+  'rating gap       strongest minus weakest player on a court, average, ratings 1 to 10; "gap ' + WIDE_GAP + '+" is the share of games with ' + WIDE_GAP + ' or more',
+  'team diff        difference between the rating sums of the two pairs in a 2v2 game, average'
 ];
 
 function printReport(rows) {
@@ -280,6 +286,16 @@ var GATES = [
     if (!plain) return null;
     var limit = (r.cell.players >= 16 ? 0.85 : 0.95) * plain.avg.gap;
     return r.avg.gap > limit ? 'rating gap ' + r.avg.gap.toFixed(2) + ' vs ' + plain.avg.gap.toFixed(2) + ' without ratings' : null;
+  },
+  // ... and with two pairs of a closer rating sum.
+  function(r, rows) {
+    if (!r.cell.rated || r.cell.players < 8) return null;
+    var plain = rows.filter(function(o) {
+      return !o.cell.rated && o.cell.players === r.cell.players && o.cell.rounds === r.cell.rounds;
+    })[0];
+    if (!plain) return null;
+    var limit = (r.cell.players >= 16 ? 0.6 : 0.85) * plain.avg.teamDiff;
+    return r.avg.teamDiff > limit ? 'team sum difference ' + r.avg.teamDiff.toFixed(2) + ' vs ' + plain.avg.teamDiff.toFixed(2) + ' without ratings' : null;
   },
   // Everyone plays the same number of games when nobody has to sit out.
   function(r) {
