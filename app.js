@@ -160,7 +160,9 @@ App.t = function(key) { return App.i18n.t(key); };
 //   generate_error     error: errPlayers | errTooManyPlayers | errCourts | errTooManyCourts | errRounds
 //   schedule_print     players, rounds
 //   schedule_reset     had_schedule: yes | no
-//   help_open          source: header | hint
+//   help_open          opened_from: header | hint
+// No parameter is called source, medium or campaign: Google Analytics keeps
+// the traffic source of an event under those names.
 //   language_change    lang: pl | en
 // ============================================================
 App.track = function(name, params) {
@@ -1334,7 +1336,7 @@ App.UI = {
     function openInfo(source) {
       if (dialog.showModal) dialog.showModal();
       else dialog.setAttribute('open', '');
-      App.track('help_open', { source: source });
+      App.track('help_open', { opened_from: source });
     }
     this.el.btnInfo.addEventListener('click', function() { openInfo('header'); });
     this.el.linkHelp.addEventListener('click', function() { openInfo('hint'); });

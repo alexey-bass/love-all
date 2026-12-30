@@ -626,22 +626,24 @@ describe('usage statistics', function() {
   });
 
   it('track does nothing without the tag and passes the event to gtag with it', function() {
-    assert.doesNotThrow(function() { App.track('help_open', { source: 'header' }); });
+    assert.doesNotThrow(function() { App.track('help_open', { opened_from: 'header' }); });
     var calls = [];
     global.window = { gtag: function() { calls.push(Array.prototype.slice.call(arguments)); } };
     try {
-      App.track('help_open', { source: 'header' });
+      App.track('help_open', { opened_from: 'header' });
       App.track('schedule_reset');
       global.window.gtag = function() { throw new Error('blocked'); };
       assert.doesNotThrow(function() { App.track('schedule_print', { players: 8, rounds: 10 }); });
     } finally {
       delete global.window;
     }
-    assert.deepStrictEqual(calls, [['event', 'help_open', { source: 'header' }], ['event', 'schedule_reset', {}]]);
+    assert.deepStrictEqual(calls, [['event', 'help_open', { opened_from: 'header' }], ['event', 'schedule_reset', {}]]);
   });
 
   it('the page sends events only through App.track', function() {
     var src = fs.readFileSync(path.resolve(__dirname, '..', 'app.js'), 'utf8');
+    // Google Analytics keeps the traffic source of an event under these names.
+    assert.ok(!/App\.track\([^)]*\b(source|medium|campaign)\s*:/.test(src));
     assert.strictEqual(src.match(/gtag\(/g).length, 1);
     var sent = src.match(/App\.track\('[a-z_]+'/g).map(function(s) { return s.slice(11, -1); }).sort();
     assert.deepStrictEqual(sent, ['generate_error', 'help_open', 'language_change', 'schedule_generate', 'schedule_print', 'schedule_reset']);

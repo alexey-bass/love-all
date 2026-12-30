@@ -55,7 +55,7 @@ The published page loads a Google tag (`GTM-MSFGM7RJ`, Google Analytics) and rep
 | `generate_error` | `error` (`errPlayers`, `errTooManyPlayers`, `errCourts`, `errTooManyCourts`, `errRounds`) |
 | `schedule_print` | `players`, `rounds`; also fires for the browser's own print command |
 | `schedule_reset` | `had_schedule` |
-| `help_open` | `source` (`header`, `hint`) |
+| `help_open` | `opened_from` (`header`, `hint`) |
 | `language_change` | `lang` |
 
 To see a parameter in Google Analytics reports, register it under Admin, Custom definitions.
