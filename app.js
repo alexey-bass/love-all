@@ -27,7 +27,8 @@ App.i18n = {
   translations: {
     pl: {
       namesLabel: 'Gracze',
-      namesHint: 'Jeden gracz w linii albo po przecinku',
+      namesHint: 'Jeden gracz w linii albo po przecinku. Ranking #X,',
+      helpLink: 'pomoc',
       swapNames: 'Zamień imię i nazwisko miejscami',
       trimLastName: 'Skróć nazwisko do jednej litery',
       courtsLabel: 'Numery kortów',
@@ -45,6 +46,7 @@ App.i18n = {
       gamesPerRound: ['gra na rundę', 'gry na rundę', 'gier na rundę'],
       benchPerRound: 'na pauzie: ',
       duplicates: 'Powtórzone imiona: ',
+      rated: 'z rankingiem: ',
       scheduleTitle: 'Harmonogram gier',
       forPrefix: 'dla',
       colCourt: 'Kort',
@@ -63,10 +65,12 @@ App.i18n = {
       infoTitle: 'Jak to działa',
       infoNames: 'Wpisz albo wklej graczy: jeden w linii albo po przecinku. Numeracja z listy (1., 2), #3) znika, a powtórzone imię dostaje numer, np. Ola (2).',
       infoNameOptions: 'Zamień imię i nazwisko miejscami jest dla list w kolejności Nazwisko Imię. Skróć nazwisko do jednej litery zostawia imię i pierwszą literę nazwiska, np. Ola K.',
+      infoRatings: 'Ranking gracza: dopisz po imieniu # i liczbę, np. Ola K #2 albo Kuba #7.5. Skala jest dowolna, np. od #1 (najlepszy) do #10 (najsłabszy). Na jednym korcie spotykają się wtedy gracze o zbliżonym rankingu. Gracz bez liczby dostaje środkowy ranking z listy. Rankingu nie ma w harmonogramie ani na wydruku.',
+      infoFriends: 'Chcecie częściej grać razem? Dopiszcie ten sam numer, np. #1, tylko przy swoich imionach. Harmonogram będzie częściej stawiał was na jednym korcie, zwykle po przeciwnych stronach siatki.',
       infoCourts: 'Podaj numery kortów z hali, np. 1-4 albo 3 4 7. Sama liczba 4 to jeden kort o numerze 4.',
       infoRounds: 'Podaj liczbę rund. W jednej rundzie każdy gra najwyżej raz, a kto się nie zmieścił, pauzuje.',
       infoShuffle: 'Losuj układa harmonogram. Każde naciśnięcie daje nowy.',
-      infoFair: 'Algorytm unika powtórek partnerów i przeciwników oraz równo rozkłada gry i pauzy.',
+      infoFair: 'Algorytm unika powtórek partnerów i przeciwników, tego samego partnera w dwóch rundach z rzędu oraz równo rozkłada gry i pauzy.',
       infoFormats: 'Gra się 2 na 2. Gdy zostaje 2 albo 3 graczy i jest wolny kort, grają 1 na 1 albo 2 na 1.',
       infoPrint: 'Drukuj drukuje samą tabelę na A4, z pustą kolumną na wynik.',
       infoReset: 'Resetuj czyści graczy i harmonogram i przywraca ustawienia domyślne.',
@@ -75,7 +79,8 @@ App.i18n = {
     },
     en: {
       namesLabel: 'Players',
-      namesHint: 'One player per line, or separated by commas',
+      namesHint: 'One player per line, or separated by commas. Rating #X,',
+      helpLink: 'help',
       swapNames: 'Swap first and last name',
       trimLastName: 'Trim last name to one letter',
       courtsLabel: 'Court numbers',
@@ -93,6 +98,7 @@ App.i18n = {
       gamesPerRound: ['game per round', 'games per round'],
       benchPerRound: 'on the bench: ',
       duplicates: 'Repeated names: ',
+      rated: 'rated: ',
       scheduleTitle: 'Game schedule',
       forPrefix: 'for',
       colCourt: 'Court',
@@ -111,10 +117,12 @@ App.i18n = {
       infoTitle: 'How it works',
       infoNames: 'Type or paste the players: one per line, or separated by commas. List numbering (1., 2), #3) is removed, and a repeated name gets a number, e.g. Ola (2).',
       infoNameOptions: 'Swap first and last name is for lists written as Surname Firstname. Trim last name to one letter keeps the first name and the first letter of the surname, e.g. Ola K.',
+      infoRatings: 'Player rating: add # and a number after the name, e.g. Ola K #2 or Kuba #7.5. Any scale works, e.g. from #1 (the best) to #10 (the weakest). Players with similar ratings then meet on one court. A player without a number gets the middle rating of the list. Ratings are not shown in the schedule or on the printout.',
+      infoFriends: 'Want to play together more often? Add the same number, e.g. #1, to your names only. The schedule will put you on one court more often, usually on opposite sides of the net.',
       infoCourts: 'Enter the court numbers the hall gave you, e.g. 1-4 or 3 4 7. A single 4 means one court, number 4.',
       infoRounds: 'Enter the number of rounds. In one round everyone plays at most once, and whoever does not fit sits out.',
       infoShuffle: 'Shuffle builds the schedule. Every press gives a new one.',
-      infoFair: 'The algorithm avoids repeated partners and opponents and spreads games and breaks evenly.',
+      infoFair: 'The algorithm avoids repeated partners and opponents and the same partner two rounds in a row, and spreads games and breaks evenly.',
       infoFormats: 'Games are 2 v 2. When 2 or 3 players are left over and a court is free, they play 1 v 1 or 2 v 1.',
       infoPrint: 'Print prints only the table on A4, with an empty column for the score.',
       infoReset: 'Reset clears the players and the schedule and restores the default settings.',
@@ -141,6 +149,52 @@ App.i18n = {
 };
 
 App.t = function(key) { return App.i18n.t(key); };
+
+// ============================================================
+// USAGE STATISTICS (Google Analytics through the Google tag in index.html)
+// Button presses and the numbers of a draw. Never a name: every value sent
+// is a count, a yes/no flag, a language code or one of the fixed words below.
+// Without the tag (tests, a blocked script) track() does nothing; index.html
+// loads the tag only on the published https site.
+//   schedule_generate  see drawParams
+//   generate_error     error: errPlayers | errTooManyPlayers | errCourts | errTooManyCourts | errRounds
+//   schedule_print     players, rounds
+//   schedule_reset     had_schedule: yes | no
+//   help_open          source: header | hint
+//   language_change    lang: pl | en
+// ============================================================
+App.track = function(name, params) {
+  var w = typeof window !== 'undefined' ? window : null;
+  if (!w || typeof w.gtag !== 'function') return;
+  try { w.gtag('event', name, params || {}); } catch (e) { /* statistics must never break the page */ }
+};
+
+function yesNo(v) { return v ? 'yes' : 'no'; }
+
+// What a draw reports. `input` comes from readInput, `opts` is { swap, trim }.
+// rating_mode: none, levels (ratings as player levels) or group (one number
+// on a few players, see ratingMap).
+App.drawParams = function(input, opts) {
+  opts = opts || {};
+  var n = input.names.length;
+  var rated = (input.ratings || []).filter(function(v) { return v != null; });
+  var distinct = {};
+  rated.forEach(function(v) { distinct[v] = true; });
+  var fmt = App.roundFormat(n, input.courts.length);
+  return {
+    players: n,
+    courts: input.courts.length,
+    rounds: input.rounds,
+    games_per_round: fmt.games,
+    bench: fmt.bench,
+    has_ratings: yesNo(rated.length > 0),
+    rated_players: rated.length,
+    rating_mode: rated.length === 0 ? 'none' : (Object.keys(distinct).length === 1 && rated.length < n ? 'group' : 'levels'),
+    swap_names: yesNo(opts.swap),
+    trim_last_name: yesNo(opts.trim),
+    lang: App.i18n.lang
+  };
+};
 
 App.esc = function(str) {
   return String(str)
@@ -177,15 +231,28 @@ App.formatName = function(name, opts) {
 // chats ("1. Ola", "2) Kuba", "#3 Aleks", "- Ania") are stripped.
 // opts: { swap, trim }, see formatName. A name that repeats after that gets a
 // counter ("Ola K.", "Ola K. (2)") so the schedule stays readable.
+// A rating is the last token of an entry: # and a number with up to two
+// decimals ("Ola K #2", "Kuba #2.5", "Ania #1,75").
+// # is the prefix for per-player tags: a digit after it means a rating, and
+// letters are kept free for later tags (e.g. #T for a wished team).
+// `ratings` runs parallel to `names`: a number, or null for an unrated player.
+App.RATING_RE = /^(.*\S) #(\d{1,2}(?:\.\d{1,2})?)$/;
+// "#1,5" at the end of an entry is a decimal comma, not a separator.
+App.RATING_COMMA_RE = /([ \t]#\d{1,2}),(\d{1,2})(?=[ \t\r]*(?:[\n,;]|$))/g;
 App.parseNames = function(text, opts) {
   var names = [];
+  var ratings = [];
   var duplicates = [];
   var count = {};
   var used = {};
-  String(text == null ? '' : text).split(/[\n,;]+/).forEach(function(raw) {
+  var src = String(text == null ? '' : text).replace(App.RATING_COMMA_RE, '$1.$2');
+  src.split(/[\n,;]+/).forEach(function(raw) {
     var name = raw.replace(/\s+/g, ' ').trim()
       .replace(/^(?:#\d+|\d+[.)]|[-*•–])\s*/, '').trim();
     if (!name) return;
+    var rating = null;
+    var rm = App.RATING_RE.exec(name);
+    if (rm) { name = rm[1]; rating = parseFloat(rm[2]); }
     name = App.formatName(name, opts);
     var key = name.toLowerCase();
     count[key] = (count[key] || 0) + 1;
@@ -197,8 +264,9 @@ App.parseNames = function(text, opts) {
     }
     used[final.toLowerCase()] = true;
     names.push(final);
+    ratings.push(rating);
   });
-  return { names: names, duplicates: duplicates };
+  return { names: names, ratings: ratings, duplicates: duplicates };
 };
 
 // Court numbers as the hall gave them: "1-4", "3 4 7", "3,4,7". Returned
@@ -238,6 +306,7 @@ App.readInput = function(namesText, courtsText, roundsText, nameOpts) {
   else if (!(rounds >= 1 && rounds <= App.LIMITS.maxRounds)) error = 'errRounds';
   return {
     names: parsed.names,
+    ratings: parsed.ratings,
     duplicates: parsed.duplicates,
     courts: c.courts,
     courtsError: c.error,
@@ -889,11 +958,132 @@ App.Gen = {
 };
 
 // ============================================================
+// RATINGS: Love All only, not in Badmixton Flow. Kept outside the copied
+// block above so that block still diffs clean against its source.
+//
+// With state.rating (player id -> integer rating) set, the objective gets two
+// more criteria, both lower-is-better and both blind to which end of the
+// scale is the strong one:
+//   gap      sum over games of (highest rating - lowest rating) squared.
+//            Squared, so one 5-vs-1 court costs more than two 3-vs-1 courts.
+//   balance  sum over 2v2 games of |team A rating sum - team B rating sum|.
+// They rank below partner repeats, group repeats and equal games per player,
+// and above opponent repeats: close levels on a court mean the same people
+// face each other more often. OPP_CAP bounds that: meeting one opponent more
+// than OPP_CAP times still loses to any schedule that avoids it.
+//
+// Without ratings the tuple is the copied one, so a schedule for a given
+// input and salt is the same as before ratings existed.
+// ============================================================
+App.Gen.OPP_CAP = 4;
+App.Gen._baseLexTuple = App.Gen._lexTuple;
+
+App.Gen._ratingTerms = function(state) {
+  var rating = state.rating;
+  var gap = 0, balance = 0;
+  for (var i = 0; i < state.games.length; i++) {
+    var g = state.games[i];
+    var lo = Infinity, hi = -Infinity, sumA = 0, sumB = 0, nA = 0, nB = 0, v, k;
+    for (k = 0; k < g.teamA.length; k++) {
+      if (g.teamA[k] == null) continue;
+      v = rating[g.teamA[k]]; sumA += v; nA++;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    for (k = 0; k < g.teamB.length; k++) {
+      if (g.teamB[k] == null) continue;
+      v = rating[g.teamB[k]]; sumB += v; nB++;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    if (hi > lo) gap += (hi - lo) * (hi - lo);
+    if (nA === 2 && nB === 2) balance += Math.abs(sumA - sumB);
+  }
+  return [gap, balance];
+};
+
+// Times a pair stays partners in two rounds in a row. Love All only, with or
+// without ratings. The copied objective counts how often a pair partners but
+// not when, so with 8 players it left the same pair together back-to-back
+// two or three times a session.
+App.Gen._backToBack = function(state) {
+  var count = 0;
+  var gpr = state.gamesPerRound;
+  for (var r = 1; r < state.rounds; r++) {
+    var prev = state.positions[r - 1];
+    for (var g = 0; g < gpr; g++) {
+      var gm = state.games[r * gpr + g];
+      for (var side = 0; side < 2; side++) {
+        var team = side === 0 ? gm.teamA : gm.teamB;
+        if (team.length !== 2 || team[0] == null || team[1] == null) continue;
+        var pa = prev[team[0]], pb = prev[team[1]];
+        if (pa && pb && !pa.bench && !pb.bench && pa.game === pb.game && pa.team === pb.team) count++;
+      }
+    }
+  }
+  return count;
+};
+// How many criteria of the copied tuple rank above back-to-back partners:
+// the six about 2v1 and 1v1 slots. It sits above the partner-repeat counts on
+// purpose. Right below them it cleared 8 and more players but not 4 players
+// on 12 rounds, where every way out of a back-to-back pair first makes one
+// pairing more frequent than the others; in the draws measured, ranking it
+// first cost no extra partner repeats.
+App.Gen.BACK_TO_BACK_AT = 6;
+
+App.Gen._lexTuple = function(state) {
+  var base = this._baseLexTuple(state);
+  var at = this.BACK_TO_BACK_AT;
+  var b2b = [this._backToBack(state)];
+  if (!state.rating) return base.slice(0, at).concat(b2b, base.slice(at));
+  var t = base;
+  // t: 0-5 solo and 1v1 fairness, 6 maxPartner, 7 partner repeats, 8 group
+  // repeats, 9 maxOpp, 10 opponent repeats, 11 games spread, 12 consecutive
+  // benches, 13 stuck, 14 unfulfilled wishes.
+  // Games spread (max - min) moves above the rating terms, followed by the
+  // sum of squared bench counts: max - min alone changes too rarely to pull
+  // the climb back once the finer-grained gap term sits right under it.
+  var benchSq = 0;
+  for (var i = 0; i < state.N; i++) {
+    var bc = state.benchCount[state.playerIds[i]] || 0;
+    benchSq += bc * bc;
+  }
+  var r = this._ratingTerms(state);
+  return t.slice(0, at).concat(b2b, t.slice(at, 9),
+    [t[11], benchSq, t[12], Math.max(t[9], this.OPP_CAP), r[0], r[1], t[9], t[10], t[13], t[14]]);
+};
+
+// Player id -> integer rating (hundredths, so sums stay exact) for the
+// annealing, or null when nobody is rated. An unrated player gets the median
+// of the entered ratings.
+// One exception: when every entered rating is the same number, it says
+// nothing about level and marks a group instead ("Ola #1", "Kuba #1" and
+// nobody else rated: two friends who want to share a court). The unrated
+// players then get a different value, so the group is drawn together. How
+// far apart the two values are makes no difference to the schedule.
+App.ratingMap = function(players, ratings) {
+  var known = (ratings || []).filter(function(v) { return typeof v === 'number' && isFinite(v); })
+    .map(function(v) { return Math.round(v * 100); })
+    .sort(function(a, b) { return a - b; });
+  if (known.length === 0) return null;
+  var mid = known.length >> 1;
+  var median = known.length % 2 ? known[mid] : Math.round((known[mid - 1] + known[mid]) / 2);
+  if (known[0] === known[known.length - 1]) median += 100;
+  var map = {};
+  players.forEach(function(p, i) {
+    var v = ratings[i];
+    map[p.id] = typeof v === 'number' && isFinite(v) ? Math.round(v * 100) : median;
+  });
+  return map;
+};
+
+// ============================================================
 // SCHEDULE
 // ============================================================
 
 // Everything the annealing needs, or null when no game can be formed.
-// `input` is { names, courts, rounds }.
+// `input` is { names, courts, rounds } plus an optional `ratings` array
+// parallel to `names` (number or null), see App.ratingMap.
 App._prepare = function(input, salt) {
   var players = input.names.map(function(name, i) {
     return { id: 'p' + (i + 1), number: i + 1, name: name };
@@ -904,6 +1094,7 @@ App._prepare = function(input, salt) {
   var rng = App.Gen._seededRandom(App.Gen._computeSeed(input.names, input.courts, input.rounds, salt));
   var seedData = App.Gen._seedSchedule(players, gameSizes, input.rounds, rng);
   var state = App.Gen._initSAState(seedData, {}, {}, players, gameSizes, input.rounds);
+  state.rating = App.ratingMap(players, input.ratings);
   var iterations = Math.max(2000, Math.min(20000, gameSizes.length * input.rounds * 400));
   return { state: state, rng: rng, iterations: iterations, players: players, courts: input.courts.slice() };
 };
@@ -991,6 +1182,8 @@ App.infoText = function(input) {
     parts.push(App.i18n.plural(fmt.games, 'gamesPerRound'));
     if (fmt.bench > 0) parts.push(App.t('benchPerRound') + fmt.bench);
   }
+  var rated = (input.ratings || []).filter(function(v) { return v != null; }).length;
+  if (rated > 0) parts.push(App.t('rated') + rated + '/' + n);
   var text = parts.join(' · ');
   if (input.duplicates.length > 0) {
     text += (text ? ' · ' : '') + App.t('duplicates') + input.duplicates.join(', ');
@@ -1022,6 +1215,31 @@ App.scheduleHtml = function(schedule) {
   }
 
   var hasBench = schedule.rounds.some(function(r) { return r.bench.length > 0; });
+
+  // When someone sits out, keep each team on one line. Under auto table
+  // layout a long bench list otherwise claims most of the row and squeezes
+  // the team names into two or three lines; with the teams unbreakable the
+  // bench list wraps in what is left and uses the height of its round.
+  // Not for very long names (a team wider than about 30 letters still wraps,
+  // so two team columns, the score and the bench fit an A4 page; a capital
+  // letter counts as 1.35) and not on narrow screens (styles.css).
+  var tableClass = 'schedule';
+  if (hasBench) {
+    var widest = 0;
+    schedule.rounds.forEach(function(round) {
+      round.games.forEach(function(g) {
+        [g.teamA, g.teamB].forEach(function(team) {
+          var width = 3 * (team.length - 1);
+          team.forEach(function(id) {
+            var name = byId[id] ? byId[id].name : '?';
+            width += name.length + 0.35 * (name.match(/\p{Lu}/gu) || []).length;
+          });
+          if (width > widest) widest = width;
+        });
+      });
+    });
+    if (widest <= 30) tableClass += ' teams-nowrap';
+  }
   var rows = '';
   schedule.rounds.forEach(function(round, ri) {
     var lastRound = ri === schedule.rounds.length - 1;
@@ -1055,7 +1273,7 @@ App.scheduleHtml = function(schedule) {
   // hidden, so the heading carries it there.
   return '<h2 id="resultTitle"><span class="print-only">Love All - </span>' + esc(t('scheduleTitle')) +
       ' <span class="subtitle">' + esc(t('forPrefix') + ' ' + App.i18n.plural(schedule.players.length, 'playersFor')) + '</span></h2>' +
-    '<div class="table-wrap"><table class="schedule" aria-labelledby="resultTitle"><thead><tr>' +
+    '<div class="table-wrap"><table class="' + tableClass + '" aria-labelledby="resultTitle"><thead><tr>' +
       '<th scope="col" class="round-cell">#</th>' +
       '<th scope="col" class="court-cell">' + esc(t('colCourt')) + '</th>' +
       '<th scope="col">' + esc(t('colTeam')) + ' A</th>' +
@@ -1079,7 +1297,7 @@ App.UI = {
   init: function() {
     var self = this;
     var ids = ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
-      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName', 'btnReset'];
+      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName', 'btnReset', 'linkHelp'];
     this.el = {};
     ids.forEach(function(id) { self.el[id] = document.getElementById(id); });
     this.el.appVersion.textContent = App.VERSION;
@@ -1103,14 +1321,23 @@ App.UI = {
       self.generate();
     });
     this.el.btnPrint.addEventListener('click', function() { window.print(); });
+    // Fires for the Print button and for the browser's own print command.
+    window.addEventListener('beforeprint', function() {
+      if (!self.schedule) return;
+      App.track('schedule_print', { players: self.schedule.players.length, rounds: self.schedule.rounds.length });
+    });
     this.el.btnReset.addEventListener('click', function() { self.reset(); });
 
     // Info dialog: native <dialog>, so Esc and focus handling come from the browser.
     var dialog = this.el.infoDialog;
-    this.el.btnInfo.addEventListener('click', function() {
+    // Opened by the "i" button in the header and by the help link under the players field.
+    function openInfo(source) {
       if (dialog.showModal) dialog.showModal();
       else dialog.setAttribute('open', '');
-    });
+      App.track('help_open', { source: source });
+    }
+    this.el.btnInfo.addEventListener('click', function() { openInfo('header'); });
+    this.el.linkHelp.addEventListener('click', function() { openInfo('hint'); });
     this.el.btnInfoClose.addEventListener('click', function() {
       if (dialog.close) dialog.close();
       else dialog.removeAttribute('open');
@@ -1124,6 +1351,7 @@ App.UI = {
         App.i18n.lang = btn.getAttribute('data-lang');
         try { localStorage.setItem(App.LANG_KEY, App.i18n.lang); } catch (e) { /* ignore */ }
         self.applyLang();
+        App.track('language_change', { lang: App.i18n.lang });
       });
     });
   },
@@ -1184,7 +1412,8 @@ App.UI = {
     if (this.busy) return;
     var input = this.readInput();
     this.showError(input.error);
-    if (input.error) return;
+    if (input.error) { App.track('generate_error', { error: input.error }); return; }
+    var nameOpts = { swap: this.el.swapNames.checked, trim: this.el.trimLastName.checked };
 
     var salt = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     this.setBusy(true);
@@ -1195,6 +1424,7 @@ App.UI = {
       if (!schedule) { self.showError('errPlayers'); return; }
       schedule.created = Date.now();
       self.schedule = schedule;
+      App.track('schedule_generate', App.drawParams(input, nameOpts));
       self.renderResult();
       self.save();
       if (self.el.result.scrollIntoView) self.el.result.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1208,6 +1438,7 @@ App.UI = {
     if (this.busy) return;
     var hasData = this.el.names.value.trim() !== '' || !!this.schedule;
     if (hasData && !window.confirm(App.t('resetConfirm'))) return;
+    App.track('schedule_reset', { had_schedule: yesNo(this.schedule) });
     this.el.names.value = App.DEFAULTS.names;
     this.el.courts.value = App.DEFAULTS.courts;
     this.el.rounds.value = App.DEFAULTS.rounds;

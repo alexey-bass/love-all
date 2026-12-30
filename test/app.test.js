@@ -65,6 +65,43 @@ describe('parseNames', function() {
   });
 });
 
+describe('parseNames with ratings', function() {
+  it('reads # and a number after the name', function() {
+    var res = App.parseNames('Ola #2\nKuba K #2.5\nAnia #1\nMarek #3.25\nJan');
+    assert.deepStrictEqual(res.names, ['Ola', 'Kuba K', 'Ania', 'Marek', 'Jan']);
+    assert.deepStrictEqual(res.ratings, [2, 2.5, 1, 3.25, null]);
+  });
+
+  it('takes a decimal comma for part of the rating, not for a separator', function() {
+    var res = App.parseNames('Ola #1,5, Kuba #2,Ania #3,25\r\nMarek #1,75');
+    assert.deepStrictEqual(res.names, ['Ola', 'Kuba', 'Ania', 'Marek']);
+    assert.deepStrictEqual(res.ratings, [1.5, 2, 3.25, 1.75]);
+  });
+
+  it('takes the rating off before the name options and the list markers apply', function() {
+    var res = App.parseNames('1. Lis Aleks #2\n2) Nowak Ola\n#3 Kuba #4', { swap: true, trim: true });
+    assert.deepStrictEqual(res.names, ['Aleks L.', 'Ola N.', 'Kuba']);
+    assert.deepStrictEqual(res.ratings, [2, null, 4]);
+  });
+
+  it('leaves alone what is not a rating', function() {
+    var res = App.parseNames('#2\nOla R2\nKuba #R2\nAnia #123\nMarek#2\nJan #2 K\nEwa #T1\nZosia # 2');
+    assert.deepStrictEqual(res.names, ['Ola R2', 'Kuba #R2', 'Ania #123', 'Marek#2', 'Jan #2 K', 'Ewa #T1', 'Zosia # 2']);
+    assert.deepStrictEqual(res.ratings, [null, null, null, null, null, null, null]);
+  });
+
+  it('counts a repeated name without its rating', function() {
+    var res = App.parseNames('Ola #1\nOla #3');
+    assert.deepStrictEqual(res.names, ['Ola', 'Ola (2)']);
+    assert.deepStrictEqual(res.ratings, [1, 3]);
+    assert.deepStrictEqual(res.duplicates, ['Ola']);
+  });
+
+  it('readInput carries the ratings', function() {
+    assert.deepStrictEqual(App.readInput('Ola #2\nKuba', '1', '3').ratings, [2, null]);
+  });
+});
+
 describe('formatName', function() {
   var fmt = App.formatName;
 
@@ -301,6 +338,140 @@ describe('generate: fairness', function() {
   });
 });
 
+describe('generate: no partner two rounds in a row', function() {
+  function backToBack(schedule) {
+    var count = 0, prev = {};
+    schedule.rounds.forEach(function(round) {
+      var now = {};
+      round.games.forEach(function(g) {
+        [g.teamA, g.teamB].forEach(function(team) {
+          if (team.length !== 2) return;
+          var key = team.slice().sort().join('+');
+          now[key] = true;
+          if (prev[key]) count++;
+        });
+      });
+      prev = now;
+    });
+    return count;
+  }
+
+  [
+    [4, [1], 12],
+    [8, [1, 2], 12],
+    [9, [1, 2], 10],
+    [12, [1, 2, 3], 12]
+  ].forEach(function(cfg) {
+    it(cfg[0] + ' players on ' + cfg[1].length + ' courts, ' + cfg[2] + ' rounds', function() {
+      ['a', 'b', 'c'].forEach(function(salt) {
+        var inp = input(cfg[0], cfg[1], cfg[2]);
+        assert.strictEqual(backToBack(App.generate(inp, salt)), 0, 'salt ' + salt);
+        inp.ratings = NAMES.slice(0, cfg[0]).map(function(_, i) { return 1 + (i * 7) % 10; });
+        assert.strictEqual(backToBack(App.generate(inp, salt)), 0, 'with ratings, salt ' + salt);
+      });
+    });
+  });
+});
+
+describe('generate: ratings', function() {
+  var RATINGS = [5, 5, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1];
+
+  function rated(ratings) {
+    var inp = input(16, [1, 2, 3, 4], 10);
+    inp.ratings = ratings;
+    return inp;
+  }
+
+  // Mean over the games of (highest rating - lowest rating) on the court.
+  function meanGap(schedule, ratings) {
+    var byId = {};
+    schedule.players.forEach(function(p, i) { byId[p.id] = ratings[i]; });
+    var sum = 0, games = 0;
+    schedule.rounds.forEach(function(round) {
+      round.games.forEach(function(g) {
+        var vals = g.teamA.concat(g.teamB).map(function(id) { return byId[id]; });
+        sum += Math.max.apply(null, vals) - Math.min.apply(null, vals);
+        games++;
+      });
+    });
+    return sum / games;
+  }
+
+  it('ratingMap: hundredths, the median for an unrated player, null when nobody is rated', function() {
+    var players = [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }, { id: 'p4' }];
+    assert.deepStrictEqual(App.ratingMap(players, [1, null, 2.5, 4]), { p1: 100, p2: 250, p3: 250, p4: 400 });
+    assert.deepStrictEqual(App.ratingMap(players, [1, 2, null, null]), { p1: 100, p2: 200, p3: 150, p4: 150 });
+    assert.strictEqual(App.ratingMap(players, [null, null, null, null]), null);
+    assert.strictEqual(App.ratingMap(players, undefined), null);
+  });
+
+  it('ratingMap: one number on a few players marks a group, the others get a different value', function() {
+    var players = [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }, { id: 'p4' }];
+    assert.deepStrictEqual(App.ratingMap(players, [1, null, 1, null]), { p1: 100, p2: 200, p3: 100, p4: 200 });
+    assert.deepStrictEqual(App.ratingMap(players, [2, 2, 2, 2]), { p1: 200, p2: 200, p3: 200, p4: 200 });
+  });
+
+  it('puts two friends with the same number on one court more often', function() {
+    function sameCourt(schedule) {
+      var n = 0;
+      schedule.rounds.forEach(function(round) {
+        round.games.forEach(function(g) {
+          var all = g.teamA.concat(g.teamB);
+          if (all.indexOf('p1') !== -1 && all.indexOf('p2') !== -1) n++;
+        });
+      });
+      return n;
+    }
+    var plain = 0, tagged = 0;
+    ['a', 'b', 'c', 'd'].forEach(function(salt) {
+      var inp = input(12, [1, 2, 3], 10);
+      plain += sameCourt(App.generate(inp, salt));
+      inp.ratings = [1, 1, null, null, null, null, null, null, null, null, null, null];
+      tagged += sameCourt(App.generate(inp, salt));
+    });
+    assert.ok(tagged >= plain + 4, 'same court ' + tagged + ' times with the number, ' + plain + ' without');
+  });
+
+  it('changes nothing when nobody is rated', function() {
+    var none = RATINGS.map(function() { return null; });
+    assert.deepStrictEqual(App.generate(rated(none), 'x'), App.generate(input(16, [1, 2, 3, 4], 10), 'x'));
+  });
+
+  it('gives the same schedule for the same input, ratings and salt', function() {
+    assert.deepStrictEqual(App.generate(rated(RATINGS), 'x'), App.generate(rated(RATINGS), 'x'));
+  });
+
+  it('puts closer ratings on one court and keeps the schedule fair', function() {
+    ['a', 'b', 'c'].forEach(function(salt) {
+      var plain = App.generate(input(16, [1, 2, 3, 4], 10), salt);
+      var s = App.generate(rated(RATINGS), salt);
+      var st = App.stats(s);
+      var pairs = pairCounts(s);
+      var gap = meanGap(s, RATINGS);
+      var plainGap = meanGap(plain, RATINGS);
+      assert.ok(gap <= plainGap * 0.8, 'gap ' + gap.toFixed(2) + ' vs ' + plainGap.toFixed(2) + ' (salt ' + salt + ')');
+      assert.strictEqual(st.max - st.min, 0, 'games spread (salt ' + salt + ')');
+      assert.strictEqual(pairs.maxPartner, 1, 'partner repeated (salt ' + salt + ')');
+      assert.ok(pairs.maxOpponent <= App.Gen.OPP_CAP, 'opponents met ' + pairs.maxOpponent + 'x (salt ' + salt + ')');
+    });
+  });
+
+  it('works whichever end of the scale is the strong one', function() {
+    var flipped = RATINGS.map(function(v) { return 6 - v; });
+    assert.deepStrictEqual(App.generate(rated(flipped), 'x'), App.generate(rated(RATINGS), 'x'));
+  });
+
+  it('keeps ratings out of the schedule and the table', function() {
+    var res = App.readInput('Ola #1\nKuba #2\nAnia #3\nMarek #4', '1', '2');
+    var s = App.generate(res, 'x');
+    assert.deepStrictEqual(Object.keys(s.players[0]), ['id', 'number', 'name']);
+    var html = App.scheduleHtml(s);
+    assert.ok(html.indexOf('Ola') !== -1);
+    // "#" alone heads the round column; a rating would follow a name.
+    assert.ok(!/(Ola|Kuba|Ania|Marek) #/.test(html));
+  });
+});
+
 describe('stats', function() {
   it('counts games per player', function() {
     var s = App.generate(input(5, [1], 5), 's');
@@ -322,6 +493,24 @@ describe('scheduleHtml', function() {
     assert.ok(html.indexOf('Pauza') !== -1);
     assert.strictEqual(html.match(/class="bench-cell/g).length, 4);
     assert.ok(html.indexOf('dla 13 graczy') !== -1);
+  });
+
+  it('keeps each team on one line when someone sits out, unless the names are very long', function() {
+    function tableTag(names, courts) {
+      var s = App.generate({ names: names, courts: courts, rounds: 2 }, 'x');
+      return App.scheduleHtml(s).match(/<table[^>]*>/)[0];
+    }
+    assert.ok(tableTag(NAMES.slice(0, 13), [1, 2, 3]).indexOf('class="schedule teams-nowrap"') !== -1);
+    // nobody on the bench: nothing to make room for
+    assert.ok(tableTag(NAMES.slice(0, 12), [1, 2, 3]).indexOf('class="schedule"') !== -1);
+    // 5 players, four of them with a long name: some team is over the limit
+    var longNames = ['Aleksander Kowalski', 'Sebastian Wiśniewski', 'Przemysław Dąbrowski', 'Katarzyna Lewandowska', 'Ania'];
+    assert.ok(tableTag(longNames, [1]).indexOf('class="schedule"') !== -1);
+    // capitals are wider: 2 x 12 capitals + " + " is over the limit, the same in lower case is not
+    assert.ok(tableTag(['ABCDEFGHIJKL', 'MNOPQRSTUVWX', 'ABCDEFGHIJKM', 'MNOPQRSTUVWY', 'Z'], [1]).indexOf('class="schedule"') !== -1);
+    assert.ok(tableTag(['abcdefghijkl', 'mnopqrstuvwx', 'abcdefghijkm', 'mnopqrstuvwy', 'z'], [1]).indexOf('teams-nowrap') !== -1);
+    var css = fs.readFileSync(path.resolve(__dirname, '..', 'styles.css'), 'utf8');
+    assert.ok(/@media \(min-width: 800px\), print \{\s*\.schedule\.teams-nowrap td\.team-a,\s*\.schedule\.teams-nowrap td\.team-b \{\s*white-space: nowrap;/.test(css));
   });
 
   it('omits the bench column when nobody sits out', function() {
@@ -385,6 +574,13 @@ describe('infoText and errorText', function() {
       '3 players · 2 courts · 1 game per round · Repeated names: Ola');
   });
 
+  it('counts the rated players', function() {
+    assert.strictEqual(App.infoText(App.readInput('Aleks #2\nOla\nKuba #1.5\nAnia', '5', '10')),
+      '4 gracze · 1 kort · 1 gra na rundę · z rankingiem: 2/4');
+    App.i18n.lang = 'en';
+    assert.strictEqual(App.infoText(App.readInput('Aleks #2\nOla', '5', '10')), '2 players · 1 court · 1 game per round · rated: 1/2');
+  });
+
   it('shows only the player count while courts are invalid, and nothing when empty', function() {
     assert.strictEqual(App.infoText(App.readInput('Aleks\nOla', '', '3')), '2 gracze');
     assert.strictEqual(App.infoText(App.readInput('', '1-4', '3')), '');
@@ -394,6 +590,61 @@ describe('infoText and errorText', function() {
     assert.strictEqual(App.errorText('errRounds'), 'Liczba rund: od 1 do 30.');
     assert.strictEqual(App.errorText('errTooManyPlayers'), 'Maksymalnie 60 graczy.');
     assert.strictEqual(App.errorText('errPlayers'), 'Podaj co najmniej 2 graczy.');
+  });
+});
+
+describe('usage statistics', function() {
+  it('drawParams reports counts and flags of a draw', function() {
+    var inp = App.readInput('Lis Aleks #2\nNowak Ola #7.5\nKuba\nAnia\nMarek', '3 4', '8', { swap: true, trim: true });
+    assert.deepStrictEqual(App.drawParams(inp, { swap: true, trim: true }), {
+      players: 5, courts: 2, rounds: 8, games_per_round: 1, bench: 1,
+      has_ratings: 'yes', rated_players: 2, rating_mode: 'levels',
+      swap_names: 'yes', trim_last_name: 'yes', lang: 'pl'
+    });
+  });
+
+  it('drawParams tells a group number from levels and from no ratings', function() {
+    assert.strictEqual(App.drawParams(App.readInput('Ola #1\nKuba #1\nAnia\nMarek', '1', '8')).rating_mode, 'group');
+    assert.strictEqual(App.drawParams(App.readInput('Ola #1\nKuba #1\nAnia #1\nMarek #1', '1', '8')).rating_mode, 'levels');
+    var plain = App.drawParams(App.readInput('Ola\nKuba\nAnia\nMarek', '1', '8'));
+    assert.strictEqual(plain.rating_mode, 'none');
+    assert.strictEqual(plain.has_ratings, 'no');
+    assert.strictEqual(plain.swap_names, 'no');
+  });
+
+  it('drawParams carries no names', function() {
+    var names = ['Zażółć Gęślą', 'Kowalski Jan', 'Wiśniewska Anna', 'Dąbrowski Piotr'];
+    var inp = App.readInput(names.join(' #3\n'), '1-2', '10', { swap: true });
+    var sent = App.drawParams(inp, { swap: true });
+    var text = JSON.stringify(sent);
+    inp.names.concat(names).join(' ').split(' ').forEach(function(word) {
+      assert.strictEqual(text.indexOf(word), -1, word);
+    });
+    Object.keys(sent).forEach(function(k) {
+      assert.ok(typeof sent[k] === 'number' || /^(yes|no|none|levels|group|pl|en)$/.test(sent[k]), k + '=' + sent[k]);
+    });
+  });
+
+  it('track does nothing without the tag and passes the event to gtag with it', function() {
+    assert.doesNotThrow(function() { App.track('help_open', { source: 'header' }); });
+    var calls = [];
+    global.window = { gtag: function() { calls.push(Array.prototype.slice.call(arguments)); } };
+    try {
+      App.track('help_open', { source: 'header' });
+      App.track('schedule_reset');
+      global.window.gtag = function() { throw new Error('blocked'); };
+      assert.doesNotThrow(function() { App.track('schedule_print', { players: 8, rounds: 10 }); });
+    } finally {
+      delete global.window;
+    }
+    assert.deepStrictEqual(calls, [['event', 'help_open', { source: 'header' }], ['event', 'schedule_reset', {}]]);
+  });
+
+  it('the page sends events only through App.track', function() {
+    var src = fs.readFileSync(path.resolve(__dirname, '..', 'app.js'), 'utf8');
+    assert.strictEqual(src.match(/gtag\(/g).length, 1);
+    var sent = src.match(/App\.track\('[a-z_]+'/g).map(function(s) { return s.slice(11, -1); }).sort();
+    assert.deepStrictEqual(sent, ['generate_error', 'help_open', 'language_change', 'schedule_generate', 'schedule_print', 'schedule_reset']);
   });
 });
 
@@ -429,9 +680,15 @@ describe('index.html', function() {
 
   it('has every element the UI binds to', function() {
     ['names', 'courts', 'rounds', 'info', 'error', 'form', 'btnGenerate', 'btnPrint', 'progress', 'result',
-      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName', 'btnReset'].forEach(function(id) {
+      'btnInfo', 'infoDialog', 'btnInfoClose', 'appVersion', 'swapNames', 'trimLastName', 'btnReset', 'linkHelp'].forEach(function(id) {
       assert.ok(html.indexOf('id="' + id + '"') !== -1, id);
     });
+  });
+
+  it('ends the players hint with a help link that is a button, not a form submit', function() {
+    var hint = html.match(/<p class="hint" id="namesHint">([\s\S]*?)<\/p>/)[1];
+    assert.ok(/Ranking #X,<\/span> <button type="button" class="link-btn" id="linkHelp" data-i18n="helpLink"[^>]*>pomoc<\/button>$/.test(hint), hint);
+    assert.ok(/linkHelp\.addEventListener\('click', function\(\) \{ openInfo\('hint'\); \}\)/.test(fs.readFileSync(path.resolve(__dirname, '..', 'app.js'), 'utf8')));
   });
 
   it('ships the default Polish text for every data-i18n element', function() {
@@ -445,17 +702,19 @@ describe('index.html', function() {
     assert.ok(count >= 6);
   });
 
-  it('puts players in the left half, courts and rounds in the right half, buttons under both', function() {
+  it('puts players in the left half, courts, rounds and name options in the right half, buttons under both', function() {
     var left = html.match(/<div class="field col-players">([\s\S]*?)<!-- Right/);
     var right = html.match(/<div class="col-settings">([\s\S]*?)<!-- Below/);
     var actions = html.match(/<div class="form-actions">([\s\S]*?)<\/form>/);
     assert.ok(left && right && actions);
     assert.ok(left[1].indexOf('id="names"') !== -1);
-    // Name options under the players: swap first (unchecked), trim second (checked).
-    var swapAt = left[1].indexOf('<input type="checkbox" id="swapNames">');
-    var trimAt = left[1].indexOf('<input type="checkbox" id="trimLastName" checked>');
-    assert.ok(swapAt !== -1 && trimAt > swapAt);
-    ['id="courts"', 'id="rounds"', 'id="info"'].forEach(function(id) {
+    // Name options in the right half, under courts and rounds: swap first
+    // (unchecked), trim second (checked).
+    var roundsAt = right[1].indexOf('id="rounds"');
+    var swapAt = right[1].indexOf('<input type="checkbox" id="swapNames">');
+    var trimAt = right[1].indexOf('<input type="checkbox" id="trimLastName" checked>');
+    assert.ok(roundsAt !== -1 && swapAt > roundsAt && trimAt > swapAt);
+    ['id="courts"', 'id="rounds"', 'id="info"', 'id="swapNames"', 'id="trimLastName"'].forEach(function(id) {
       assert.ok(right[1].indexOf(id) !== -1, id);
       assert.strictEqual(left[1].indexOf(id), -1, id);
     });
@@ -471,7 +730,7 @@ describe('index.html', function() {
     assert.ok(header.indexOf('id="btnInfo"') !== -1);
     var dialog = html.match(/<dialog[\s\S]*?<\/dialog>/)[0];
     var keys = Object.keys(App.i18n.translations.pl).filter(function(k) { return /^info[A-Z]/.test(k) && k !== 'infoTooltip'; });
-    assert.strictEqual(keys.length, 11);
+    assert.strictEqual(keys.length, 13);
     keys.forEach(function(k) {
       assert.ok(dialog.indexOf('data-i18n="' + k + '"') !== -1, k);
     });
@@ -505,6 +764,12 @@ describe('index.html', function() {
     assert.match(html, /<meta name="version" content="v\d{6}-\d{4}">/);
   });
 
+  it('has a green Print button', function() {
+    assert.ok(html.indexOf('<button type="button" class="btn btn-success" id="btnPrint" data-i18n="print" hidden>Drukuj</button>') !== -1);
+    var css = fs.readFileSync(path.resolve(__dirname, '..', 'styles.css'), 'utf8');
+    assert.ok(/--success: #15803d;/.test(css) && /\.btn-success \{ background: var\(--success\); \}/.test(css));
+  });
+
   it('has a red Reset button last in the button row', function() {
     var row = html.match(/<div class="form-actions">([\s\S]*?)<\/form>/)[1];
     assert.ok(row.indexOf('<button type="button" class="btn btn-danger btn-reset" id="btnReset" data-i18n="reset">Resetuj</button>') !== -1);
@@ -526,10 +791,16 @@ describe('index.html', function() {
     assert.strictEqual(App.i18n.translations.pl.footerAlgo, undefined);
   });
 
-  it('loads no external scripts', function() {
+  it('loads one external script, the Google tag, and only on the https site', function() {
     var scripts = html.match(/<script[^>]*src="[^"]+"/g);
     assert.strictEqual(scripts.length, 1);
     assert.match(scripts[0], /^<script src="app\.js\?v=\d+"$/);
     assert.strictEqual(html.indexOf('firebase'), -1);
+    var hosts = html.match(/https?:\/\/[a-z0-9.-]+/g).filter(function(u) { return !/linkedin\.com|github\.com/.test(u); });
+    assert.deepStrictEqual(hosts, ['https://www.googletagmanager.com']);
+    var inline = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    var guard = inline.indexOf("if (location.protocol === 'https:') {");
+    assert.ok(guard !== -1 && inline.indexOf('googletagmanager.com/gtm.js?id=GTM-MSFGM7RJ') > guard);
+    assert.ok(inline.indexOf('function gtag(){dataLayer.push(arguments);}') < guard);
   });
 });

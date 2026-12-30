@@ -10,6 +10,7 @@ Type or paste the names, enter the court numbers and the number of rounds, press
 
 - A table grouped by rounds: court, team A, team B, an empty score cell for handwriting, and a bench column when someone sits out.
 - A printout titled `Love All - Harmonogram gier dla 13 graczy` that ends with the link to the app, the version and the time of the draw.
+- Optional player ratings (`Ola #2`): the schedule then puts players of a similar level on one court. Ratings are not shown in the table or on the printout.
 - 2v2 by default. Leftover players get a 2v1 or 1v1 game when a court is free (15 players on 4 courts = three 2v2 and one 2v1).
 - A line under the form with the round format before you shuffle, e.g. `21 graczy · 4 korty · 4 gry na rundę · na pauzie: 5`.
 - An info button (`i`) in the header that explains the fields and the rules.
@@ -22,6 +23,7 @@ Type or paste the names, enter the court numbers and the number of rounds, press
 | Field | Accepts |
 |-------|---------|
 | Players | One per line, or separated by commas or semicolons. List markers such as `1.`, `2)`, `#3`, `-` are removed. A repeated name becomes `Ola (2)`. 2 to 60 players. |
+| Rating | Optional, after the name: `#` and a number with up to two decimals, `Ola K #2`, `Kuba #7.5`, `Ania #1,75`. `#` followed by a letter is reserved for later tags. Any scale works and either end can be the strong one, e.g. from `#1` (the best) to `#10` (the weakest). A player without a rating gets the median of the entered ones. When all entered ratings are the same number (`#1` on two friends, nobody else rated), it marks a group: those players share a court more often, mostly as opponents. The line under the form shows how many players are rated, e.g. `z rankingiem: 12/16`. |
 | Swap first and last name | Off by default. For lists written as Surname Firstname: `Lis Aleks` becomes `Aleks Lis`. |
 | Trim last name to one letter | On by default. `Aleks Lis` becomes `Aleks L.`. With both boxes ticked the swap runs first, so `Lis Aleks` becomes `Aleks L.`. |
 | Court numbers | The numbers the hall gave you: `1-4`, `3 4 7`, `3,4,7`. Up to 20 courts. A single `4` means one court, number 4. |
@@ -43,6 +45,31 @@ npm start   # http://localhost:8080
 npm test    # node:test, no dependencies
 ```
 
+## Usage statistics
+
+The published page loads a Google tag (`GTM-MSFGM7RJ`, Google Analytics) and reports button presses and the numbers of a draw. It never sends a name: every value is a count, a yes/no flag, a language code or a fixed word. The tag loads only over https, so a local copy and the tests send nothing. Events go through `App.track` in `app.js`.
+
+| Event | Parameters |
+|-------|------------|
+| `schedule_generate` | `players`, `courts`, `rounds`, `games_per_round`, `bench`, `has_ratings`, `rated_players`, `rating_mode` (`none`, `levels`, `group`), `swap_names`, `trim_last_name`, `lang` |
+| `generate_error` | `error` (`errPlayers`, `errTooManyPlayers`, `errCourts`, `errTooManyCourts`, `errRounds`) |
+| `schedule_print` | `players`, `rounds`; also fires for the browser's own print command |
+| `schedule_reset` | `had_schedule` |
+| `help_open` | `source` (`header`, `hint`) |
+| `language_change` | `lang` |
+
+To see a parameter in Google Analytics reports, register it under Admin, Custom definitions.
+
+## Mixing check
+
+```bash
+npm run mixing                                     # 4, 8, 12, 16, 20 players; 8, 10, 12 rounds; 100 draws each; about 8 minutes on 8 cores
+npm run mixing -- --runs 20                        # quicker
+npm run mixing -- --players 13 --courts 3 --rounds 10
+```
+
+Draws schedules with and without ratings and prints, per row: how often one pair partners and faces each other (next to the fewest possible), partners kept two rounds in a row, the same four meeting again, how many of the other players a player meets, and the rating gap on a court. Exits with code 1 when a gate in `scripts/mixing.js` fails; `--no-gates` prints the report only.
+
 ## Version and cache busting
 
 The pre-commit hook does two things when a commit includes `index.html`, `app.js` or `styles.css`:
@@ -63,11 +90,31 @@ index.html         page
 styles.css         screen and A4 print styles
 app.js             parsing, generator, rendering, UI
 test/app.test.js   tests
+scripts/mixing.js  mixing simulation, see Mixing check
 hooks/pre-commit   stamps the version, bumps the ?v= params
 ```
 
 ## Algorithm
 
-The generator in `app.js` (`App.Gen`) is a copy of `App.Shuffle` from [Badmixton Flow](https://github.com/alexey-bass/badmixton-flow) at commit `75b0f6c`; only `_computeSeed` differs. It starts from a seeded random schedule and improves it by swapping players within a round, comparing schedules on an ordered list of criteria: fair 2v1 and 1v1 slots first, then partner repeats, the same four players meeting again, opponent repeats, games per player, consecutive benches. The reasoning is in that repo's `ALGO.md`.
+The generator in `app.js` (`App.Gen`) is a copy of `App.Shuffle` from [Badmixton Flow](https://github.com/alexey-bass/badmixton-flow) at commit `75b0f6c`; only `_computeSeed` differs. Two additions sit in a separate block after the copy: the rating criteria, and a criterion that keeps a pair from partnering in two rounds in a row (the copied objective counts how often a pair partners, not when). It starts from a seeded random schedule and improves it by swapping players within a round, comparing schedules on an ordered list of criteria: fair 2v1 and 1v1 slots first, then partner repeats, the same four players meeting again, opponent repeats, games per player, consecutive benches. The reasoning is in that repo's `ALGO.md`.
+
+### Ratings
+
+When at least one player has a rating, two criteria join the list:
+
+- gap: the sum over games of (highest rating on the court - lowest) squared;
+- balance: the sum over 2v2 games of the difference between the two teams' rating sums.
+
+They rank below partner repeats, the same four players meeting again and equal games per player, and above opponent repeats. The price is that the same people face each other more often; a pair of opponents meets at most 4 times (`App.Gen.OPP_CAP`) where the schedule allows it.
+
+Measured on 6 draws of 10 rounds with ratings 1 to 5:
+
+| Players, courts | Mean gap on a court | Games with a gap of 3+ | Team sum difference | Same opponent, max |
+|---|---|---|---|---|
+| 16, 4 | 2.60 -> 1.80 | 53% -> 11% | 2.04 -> 0.83 | 3 -> 4 |
+| 13, 3 | 2.57 -> 1.99 | 54% -> 22% | 1.96 -> 1.03 | 3 -> 4 |
+| 21, 4 | 2.54 -> 1.07 | 51% -> 0% | 2.01 -> 0.33 | 2 -> 4 |
+
+No partner repeats in any of them.
 
 `App.generate(input, salt)` returns the same schedule for the same input and salt. The page passes a fresh salt on every press.

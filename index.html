@@ -5,13 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Love All</title>
   <meta name="description" content="Paste player names, enter court numbers and the number of rounds, and get a printable doubles schedule with fair partner rotation for badminton, padel, tennis or table tennis.">
-  <meta name="version" content="v261201-1226">
+  <meta name="version" content="v261230-1316">
   <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
   <link rel="icon" type="image/png" sizes="96x96" href="img/favicon-96.png">
   <link rel="apple-touch-icon" href="img/favicon-192.png">
   <meta name="theme-color" content="#2563eb">
-  <link rel="stylesheet" href="styles.css?v=4">
-  <script src="app.js?v=4" defer></script>
+  <!-- Usage statistics (Google tag to Google Analytics): button presses and the
+       numbers of a draw, never names; see App.track in app.js. The tag loads
+       only on the published https site, so a local copy sends nothing. -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    if (location.protocol === 'https:') {
+      gtag('js', new Date());
+      var tag = document.createElement('script');
+      tag.async = true;
+      tag.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-MSFGM7RJ';
+      document.head.appendChild(tag);
+    }
+  </script>
+  <link rel="stylesheet" href="styles.css?v=5">
+  <script src="app.js?v=5" defer></script>
 </head>
 <body>
 
@@ -34,14 +48,10 @@
           <label for="names" data-i18n="namesLabel">Gracze</label>
           <textarea id="names" rows="10" autocomplete="off" autocapitalize="words" spellcheck="false"
             placeholder="Aleks&#10;Ola&#10;Kuba&#10;Ania" aria-describedby="namesHint"></textarea>
-          <p class="hint" id="namesHint" data-i18n="namesHint">Jeden gracz w linii albo po przecinku</p>
-          <div class="checks">
-            <label class="check"><input type="checkbox" id="swapNames"> <span data-i18n="swapNames">Zamień imię i nazwisko miejscami</span></label>
-            <label class="check"><input type="checkbox" id="trimLastName" checked> <span data-i18n="trimLastName">Skróć nazwisko do jednej litery</span></label>
-          </div>
+          <p class="hint" id="namesHint"><span data-i18n="namesHint">Jeden gracz w linii albo po przecinku. Ranking #X,</span> <button type="button" class="link-btn" id="linkHelp" data-i18n="helpLink" aria-haspopup="dialog">pomoc</button></p>
         </div>
 
-        <!-- Right: courts, rounds, summary -->
+        <!-- Right: courts, rounds, name options, summary -->
         <div class="col-settings">
           <div class="field-row">
             <div class="field">
@@ -55,6 +65,11 @@
             </div>
           </div>
 
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="swapNames"> <span data-i18n="swapNames">Zamień imię i nazwisko miejscami</span></label>
+            <label class="check"><input type="checkbox" id="trimLastName" checked> <span data-i18n="trimLastName">Skróć nazwisko do jednej litery</span></label>
+          </div>
+
           <p class="info" id="info" aria-live="polite"></p>
         </div>
 
@@ -63,7 +78,7 @@
           <p class="error" id="error" role="alert" hidden></p>
           <div class="btn-row">
             <button type="submit" class="btn btn-primary" id="btnGenerate" data-i18n="generate">Losuj</button>
-            <button type="button" class="btn btn-secondary" id="btnPrint" data-i18n="print" hidden>Drukuj</button>
+            <button type="button" class="btn btn-success" id="btnPrint" data-i18n="print" hidden>Drukuj</button>
             <progress id="progress" max="1" value="0" aria-label="Postęp losowania" hidden></progress>
             <button type="button" class="btn btn-danger btn-reset" id="btnReset" data-i18n="reset">Resetuj</button>
           </div>
@@ -79,10 +94,12 @@
     <ul>
       <li data-i18n="infoNames">Wpisz albo wklej graczy: jeden w linii albo po przecinku. Numeracja z listy (1., 2), #3) znika, a powtórzone imię dostaje numer, np. Ola (2).</li>
       <li data-i18n="infoNameOptions">Zamień imię i nazwisko miejscami jest dla list w kolejności Nazwisko Imię. Skróć nazwisko do jednej litery zostawia imię i pierwszą literę nazwiska, np. Ola K.</li>
+      <li data-i18n="infoRatings">Ranking gracza: dopisz po imieniu # i liczbę, np. Ola K #2 albo Kuba #7.5. Skala jest dowolna, np. od #1 (najlepszy) do #10 (najsłabszy). Na jednym korcie spotykają się wtedy gracze o zbliżonym rankingu. Gracz bez liczby dostaje środkowy ranking z listy. Rankingu nie ma w harmonogramie ani na wydruku.</li>
+      <li data-i18n="infoFriends">Chcecie częściej grać razem? Dopiszcie ten sam numer, np. #1, tylko przy swoich imionach. Harmonogram będzie częściej stawiał was na jednym korcie, zwykle po przeciwnych stronach siatki.</li>
       <li data-i18n="infoCourts">Podaj numery kortów z hali, np. 1-4 albo 3 4 7. Sama liczba 4 to jeden kort o numerze 4.</li>
       <li data-i18n="infoRounds">Podaj liczbę rund. W jednej rundzie każdy gra najwyżej raz, a kto się nie zmieścił, pauzuje.</li>
       <li data-i18n="infoShuffle">Losuj układa harmonogram. Każde naciśnięcie daje nowy.</li>
-      <li data-i18n="infoFair">Algorytm unika powtórek partnerów i przeciwników oraz równo rozkłada gry i pauzy.</li>
+      <li data-i18n="infoFair">Algorytm unika powtórek partnerów i przeciwników, tego samego partnera w dwóch rundach z rzędu oraz równo rozkłada gry i pauzy.</li>
       <li data-i18n="infoFormats">Gra się 2 na 2. Gdy zostaje 2 albo 3 graczy i jest wolny kort, grają 1 na 1 albo 2 na 1.</li>
       <li data-i18n="infoPrint">Drukuj drukuje samą tabelę na A4, z pustą kolumną na wynik.</li>
       <li data-i18n="infoReset">Resetuj czyści graczy i harmonogram i przywraca ustawienia domyślne.</li>

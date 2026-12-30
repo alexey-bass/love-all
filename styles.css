@@ -6,6 +6,7 @@
   --team-a: #dbeafe;
   --team-b: #fef3c7;
   --danger: #b91c1c;
+  --success: #15803d;
   --bg: #f0f2f5;
   --card: #ffffff;
   --text: #222222;
@@ -200,13 +201,30 @@ input:focus,
   color: var(--text-secondary);
 }
 
+/* A button that reads as a link inside running text. */
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .checks {
   display: grid;
   gap: 2px;
-  margin-top: 8px;
+  margin-bottom: 12px;
 }
 
-.field label.check {
+label.check {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -260,6 +278,7 @@ input:focus,
 
 .btn-primary { background: var(--primary); }
 .btn-secondary { background: #6b7280; }
+.btn-success { background: var(--success); }
 .btn-danger { background: var(--danger); }
 
 /* Reset sits at the far end of the row, away from Shuffle. */
@@ -387,6 +406,17 @@ progress {
 
 .schedule td.team-a { background: var(--team-a); }
 .schedule td.team-b { background: var(--team-b); }
+
+/* teams-nowrap is set by scheduleHtml when someone sits out: each team stays
+   on one line, and the bench list wraps in the rest of the row instead of
+   pushing the team names onto several lines. Only where a row has the room:
+   wide screens and paper. */
+@media (min-width: 800px), print {
+  .schedule.teams-nowrap td.team-a,
+  .schedule.teams-nowrap td.team-b {
+    white-space: nowrap;
+  }
+}
 
 /* Bold rule under the last game of a round; the round and bench cells span
    the whole round, so they carry the same rule. */
